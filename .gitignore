@@ -1,0 +1,15 @@
+# Environnement virtuel
+.venv/
+
+# Caches Python et outils
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Sorties générées (coverage, pdoc3)
+.coverage
+htmlcov/
+docs/
+
+# Fichiers système macOS
+.DS_Store
