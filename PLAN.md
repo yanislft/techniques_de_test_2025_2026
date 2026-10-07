@@ -84,10 +84,14 @@ champs.
 Tests unitaires appelant directement la fonction de triangulation (sans
 passer par HTTP), sur des `PointSet` construits en mémoire.
 
+La fonction renvoie uniquement les triangles, sous forme d'indices dans la
+liste de points reçue : les sommets de la réponse sont les points d'entrée
+eux-mêmes. La propriété « tous les points d'entrée se retrouvent comme
+sommets en sortie, avec les mêmes coordonnées et le même effectif » relève
+donc de la réponse HTTP et est vérifiée au §4.
+
 ### Propriétés invariantes (vérifiées sur chaque jeu de points testé)
 
-- Tous les points d'entrée se retrouvent comme sommets en sortie, avec les
-  mêmes coordonnées et le même effectif.
 - Chaque triangle référence 3 indices de sommets valides (dans les bornes) et
   distincts entre eux.
 - Aucun triangle dégénéré (aire nulle / sommets alignés) — cette propriété
@@ -97,10 +101,31 @@ passer par HTTP), sur des `PointSet` construits en mémoire.
 - La somme des aires des triangles est égale à l'aire de l'enveloppe convexe
   du nuage de points. Cette propriété garantit une couverture complète sans
   trou ni recouvrement, sans exiger un résultat unique.
+- Chaque point distinct est sommet d'au moins un triangle (dès que les
+  points ne sont pas tous alignés).
+- Aucun point ne se trouve à l'intérieur d'un triangle ou sur l'un de ses
+  côtés sans en être un sommet (pas de « jonction en T »).
 
-Ces invariants seront vérifiés par des fonctions utilitaires de test
-réutilisables (aire d'un triangle, aire d'une enveloppe convexe,
-détection de chevauchement) plutôt que dupliqués dans chaque test.
+Les deux dernières propriétés ont été ajoutées en écrivant les tests : sans
+elles, un résultat qui ignore un point intérieur, ou qui laisse un point au
+milieu du côté d'un triangle, respecterait tous les autres invariants
+(l'aire couverte reste celle de l'enveloppe convexe) sans être une
+triangulation de l'ensemble de points.
+
+Quand il est connu, le **nombre de triangles** est aussi vérifié : il est
+fixé par la géométrie et vaut `2n - h - 2` pour n points distincts dont h
+sur le bord de l'enveloppe convexe (n - 2 pour un polygone convexe,
+2 × 9 × 9 pour une grille 10 × 10).
+
+Ces invariants sont vérifiés par un **oracle** de test réutilisable
+(`tests/geometry.py` : aire d'un triangle, enveloppe convexe, détection de
+chevauchement, point dans un triangle) plutôt que dupliqués dans chaque
+test. Un oracle trop permissif rendrait tous ces tests verts à tort : il est
+donc lui-même testé, en vérifiant qu'il accepte des triangulations correctes
+connues et qu'il rejette des triangulations fausses construites pour
+présenter chacune un seul défaut. Ses comparaisons à zéro utilisent une
+tolérance proportionnelle au carré de l'échelle des coordonnées, les
+produits vectoriels grandissant comme ce carré.
 
 ### Cas particuliers
 
@@ -112,7 +137,13 @@ détection de chevauchement) plutôt que dupliqués dans chaque test.
 | 4 points formant un quadrilatère convexe | 2 triangles (propriétés générales du §3, sans imposer quelle diagonale) |
 | Points dupliqués (mêmes coordonnées) | Respect des invariants généraux, notamment "aucun triangle dégénéré" |
 | Point strictement à l'intérieur du triangle formé par 3 autres | Respect des invariants généraux (le point interne doit être utilisé) |
-| Grand nombre de points (centaines) | Respect des invariants généraux (test de robustesse, pas de perf ici) |
+| Point aligné sur un côté de l'enveloppe convexe | Le point est utilisé : 2 triangles et non 1 |
+| N points alignés et un point hors de la ligne | Éventail de N - 1 triangles |
+| Polygone convexe à n sommets | n - 2 triangles |
+| Grille régulière 10 × 10 (nombreux points alignés et cocycliques) | 162 triangles |
+| Coordonnées négatives ou grandes (±10⁶) | Respect des invariants généraux |
+| Grand nombre de points (centaines), entiers avec doublons ou flottants | Respect des invariants généraux (test de robustesse, pas de perf ici) |
+| Liste d'entrée | Non modifiée par l'appel ; un tuple est accepté comme une liste |
 
 ## 4. Tests au niveau de l'API HTTP bout en bout
 
@@ -122,7 +153,7 @@ précisément chaque scénario sans dépendre d'un service externe réel).
 
 | Scénario | Réponse attendue |
 |---|---|
-| `pointSetId` valide, `PointSetManager` renvoie un `PointSet` correct | `200`, `Triangles` au format binaire correct (contenu re-décodé et vérifié via les invariants du §3, ce qui exerce aussi le codec) |
+| `pointSetId` valide, `PointSetManager` renvoie un `PointSet` correct | `200`, `Triangles` au format binaire correct (contenu re-décodé : sommets identiques aux points du `PointSet`, en coordonnées et en effectif, et triangles vérifiés via les invariants du §3, ce qui exerce aussi le codec) |
 | `pointSetId` mal formé (pas un UUID) | `400`, corps JSON conforme au schéma `Error` |
 | `PointSetManager` renvoie 404 pour cet id | `404`, relayé tel quel |
 | `PointSetManager` injoignable (connexion refusée / timeout) | `503` |
