@@ -8,3 +8,18 @@ select = [
     "SIM",
     "I",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers"
+markers = [
+    "perf: tests de performance (exclus de `make unit_test`)",
+]
+
+[tool.coverage.run]
+source = ["triangulator"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
