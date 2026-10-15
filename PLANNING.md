@@ -94,16 +94,19 @@ propre sur le code existant.**
 
 **Objectif : setup de test complet à l'exception des derniers ajustements.**
 
-- [ ] Écrire le squelette de l'app Flask : routes définies conformément à
+- [x] Écrire le squelette de l'app Flask : routes définies conformément à
       `triangulator.yml`, corps non implémenté (ex. 501 ou `NotImplementedError`).
-- [ ] Concevoir comment simuler le `PointSetManager` dans les tests (ex. une petite
+- [x] Concevoir comment simuler le `PointSetManager` dans les tests (ex. une petite
       classe/fonction fake injectée à la place du vrai client HTTP, ou un serveur
       Flask factice démarré en mémoire pour les tests bout en bout) — pas de lib
       de mock HTTP tierce, `unittest.mock` de la stdlib est disponible.
-- [ ] Écrire les tests d'intégration API HTTP (via le test client Flask) pour
+      → Les deux : faux client injecté pour l'API, serveur HTTP local
+      (stdlib) pour le client, et quelques tests de bout en bout.
+- [x] Écrire les tests d'intégration API HTTP (via le test client Flask) pour
       chaque cas listé dans `PLAN.md` (200, 400, 404, 500, 503).
-- [ ] Écrire les tests de performance (`tests/perf/`), avec le marker dédié, pour
+- [x] Écrire les tests de performance (`tests/perf/`), avec le marker dédié, pour
       la triangulation et le codec, sur plusieurs tailles de jeux de points.
+      (Fait en avance, après la séance 2.)
 - [ ] Vérifier que `make test`, `make unit_test`, `make perf_test` s'exécutent
       bien (échouent pour cause de `NotImplementedError`, mais ne plantent pas
       pour des raisons de configuration).

@@ -65,6 +65,39 @@
 - **Couverture : objectif chiffré par module.** 100 % pour l'algorithme et
   le codec, 90 % pour l'API, vérifiés par `make coverage`.
 
+### Tests de l'API et du client (séance 3)
+
+- **Deux niveaux de simulation.** Un faux client injecté dans l'API suffit
+  pour régler chaque scénario, mais ne prouve rien sur la traduction des
+  vraies pannes réseau. Le client est donc testé contre un vrai serveur HTTP
+  local (connexion refusée et délai dépassé réels), et trois tests de bout
+  en bout vérifient l'assemblage API + client + serveur.
+- **Un `500` gratuit.** Sans implémentation, Flask renvoie de lui-même un
+  `500` en HTML : un test vérifiant seulement le statut serait passé au vert
+  sur le squelette. Les erreurs sont donc vérifiées sur le statut, le JSON
+  `Error` et un `code` qui distingue les situations de même statut. Le mode
+  `testing` de Flask fait en outre remonter les exceptions non gérées, pour
+  qu'un squelette échoue sur `NotImplementedError` et non sur un statut
+  trompeur.
+- **Type exact des exceptions.** `pytest.raises` accepte les sous-classes :
+  pour une réponse inattendue, le test vérifie que l'erreur n'est ni
+  « introuvable » ni « indisponible », qui seraient traduites en `404` ou
+  `503` à tort.
+- **Décision sur l'identifiant.** Seule la forme canonique d'un UUID est
+  acceptée, alors que `uuid.UUID` accepte aussi des variantes (sans tirets,
+  accolades, URN), pour qu'un `PointSet` n'ait qu'une seule URL.
+- **Validation par mutants.** Comme en séance 2, les tests ont été exécutés
+  contre une implémentation jetable (142 tests verts), puis contre 20
+  versions volontairement buggées du client et de l'API. Un mutant a
+  survécu : un client envoyant `//pointset/...`. Le test correspondant
+  existait, mais le serveur de test ne pouvait pas le faire échouer :
+  `http.server` réécrit de lui-même un chemin commençant par `//`. Le double
+  lit désormais la ligne de requête brute, et les 20 mutants sont détectés.
+  Sans cette étape, le test serait resté vert sans rien vérifier.
+- **Lenteur du double.** L'arrêt du serveur local coûtait 0,5 s par test
+  (intervalle de scrutation par défaut de `serve_forever`), soit 8,6 s pour
+  18 tests. Réduit à 0,05 s.
+
 ### Limites constatées (à surveiller)
 
 - La couverture actuelle de 100 % est triviale : chaque fonction se réduit à
@@ -80,3 +113,9 @@
   instables une fois calibrés.
 - Les tests de perf mesurent l'algorithme et le codec dans le processus de
   pytest, sans le coût HTTP.
+- Le faux client des tests de l'API respecte le même contrat que le vrai,
+  mais rien ne le garantit mécaniquement : si le client évolue, le faux
+  doit suivre. Les tests de bout en bout limitent ce risque sans
+  l'éliminer.
+- Le délai dépassé n'est testé que sur l'attente de la réponse, pas sur une
+  réponse qui arriverait trop lentement en cours de lecture.

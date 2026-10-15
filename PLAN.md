@@ -164,20 +164,69 @@ produits vectoriels grandissant comme ce carré.
 
 ## 4. Tests au niveau de l'API HTTP bout en bout
 
-Tests utilisant le client de test Flask, avec le `PointSetManager` simulé
-(double/fake injecté à la place du vrai client HTTP, pour contrôler
-précisément chaque scénario sans dépendre d'un service externe réel).
+### Simulation du `PointSetManager`
+
+Le `PointSetManager` est un service externe : on le simule, à deux niveaux.
+
+- **Tests de l'API** (client de test Flask) : l'application reçoit sa
+  source de `PointSet` en paramètre (`create_app(source)`). Les tests lui
+  injectent un faux client qui renvoie les points voulus ou lève
+  l'exception voulue, et qui enregistre les identifiants demandés. Chaque
+  scénario se règle en une ligne, sans réseau.
+- **Tests du client HTTP** : un vrai serveur HTTP local (bibliothèque
+  standard, port libre) joue le `PointSetManager` et répond ce que le test a
+  configuré. Les échecs réseau (connexion refusée, délai dépassé) sont alors
+  réels : un faux objet ne peut pas prouver que le client les traduit
+  correctement.
+
+Quelques tests de **bout en bout** branchent enfin l'API sur le vrai client
+et le serveur local, pour vérifier l'assemblage des deux.
+
+### Réponses d'erreur
+
+Toute erreur est un JSON conforme au schéma `Error`, avec un `code` qui
+distingue les situations partageant un même statut. Les tests vérifient le
+statut **et** le `code` : sans implémentation, Flask renvoie de lui-même un
+`500` en HTML, qu'un test sur le seul statut prendrait pour un succès.
+
+| Situation | Statut | `code` |
+|---|---|---|
+| `pointSetId` n'est pas un UUID | `400` | `INVALID_POINT_SET_ID` |
+| Triangulation impossible (§1) | `400` | `NOT_TRIANGULABLE` |
+| `PointSet` inconnu du `PointSetManager` | `404` | `POINT_SET_NOT_FOUND` |
+| `PointSet` reçu invalide ou réponse inattendue | `500` | `INVALID_POINT_SET_DATA` |
+| Toute autre erreur interne | `500` | `TRIANGULATION_FAILED` |
+| `PointSetManager` injoignable ou en panne | `503` | `POINT_SET_MANAGER_UNAVAILABLE` |
+
+**Format de l'identifiant** : seule la forme canonique `8-4-4-4-12` est
+acceptée, sans tenir compte de la casse. Les formes que `uuid.UUID` accepte
+aussi (sans tirets, entre accolades, `urn:uuid:`) sont refusées, pour qu'un
+`PointSet` n'ait qu'une seule URL.
+
+### Scénarios de l'API
 
 | Scénario | Réponse attendue |
 |---|---|
-| `pointSetId` valide, `PointSetManager` renvoie un `PointSet` correct | `200`, `Triangles` au format binaire correct (contenu re-décodé : sommets identiques aux points du `PointSet`, en coordonnées et en effectif, et triangles vérifiés via les invariants du §3, ce qui exerce aussi le codec) |
-| `pointSetId` mal formé (pas un UUID) | `400`, corps JSON conforme au schéma `Error` |
-| `PointSet` valide de 0, 1 ou 2 points | `400`, corps JSON conforme au schéma `Error` |
-| `PointSet` valide de ≥ 3 points tous colinéaires | `400`, corps JSON conforme au schéma `Error` |
-| `PointSetManager` renvoie 404 pour cet id | `404`, relayé tel quel |
-| `PointSetManager` injoignable (connexion refusée / timeout) | `503` |
-| `PointSetManager` renvoie des données corrompues/incohérentes (ex. taille annoncée ≠ taille réelle) | `500` — hypothèse : une entrée invalide venant d'un service interne (pas du client) est traitée comme une erreur interne, pas une erreur `400` (réservée aux erreurs imputables au client) |
-| `Content-Type` de la réponse `200` | Vérifié conforme à `application/octet-stream` |
+| `pointSetId` valide, `PointSetManager` renvoie un `PointSet` correct | `200`, `Triangles` au format binaire correct (contenu re-décodé : sommets identiques aux points du `PointSet`, en coordonnées, en effectif et en ordre, et triangles vérifiés via les invariants du §3, ce qui exerce aussi le codec) |
+| `Content-Type` de la réponse `200` | `application/octet-stream` |
+| `pointSetId` en majuscules | Accepté, transmis tel quel |
+| `pointSetId` mal formé (texte, trop court ou long, non hexadécimal, sans tirets, accolades, URN) | `400` `INVALID_POINT_SET_ID`, et le `PointSetManager` n'est pas sollicité |
+| `PointSet` de 0, 1 ou 2 points, ou de points tous alignés ou confondus | `400` `NOT_TRIANGULABLE` |
+| `PointSetManager` renvoie 404 | `404` `POINT_SET_NOT_FOUND` |
+| `PointSetManager` injoignable ou en panne | `503` `POINT_SET_MANAGER_UNAVAILABLE` |
+| Données corrompues, ou réponse inattendue du `PointSetManager` | `500` `INVALID_POINT_SET_DATA` — une entrée invalide venant d'un service interne n'est pas imputable au client, d'où `500` et non `400` |
+| Exception imprévue | `500` `TRIANGULATION_FAILED`, sans divulguer le message interne |
+
+### Scénarios du client HTTP
+
+| Réponse du `PointSetManager` | Comportement attendu du client |
+|---|---|
+| `200` et `PointSet` valide (vide compris) | Points décodés ; décider si l'ensemble est triangulable n'est pas son rôle |
+| `200` et corps invalide (vide, tronqué, octets en trop, NaN) | `CodecError` |
+| `404` | `PointSetNotFoundError` |
+| `5xx`, connexion refusée, délai dépassé | `PointSetManagerUnavailableError` ; le délai est vérifié (échec en moins de 2 s pour un `timeout` de 0,2 s) |
+| Autre code (`400`, `401`, `418`) | `PointSetClientError`, type exact (ni « introuvable » ni « indisponible ») |
+| Requête envoyée | Un seul `GET /pointset/{pointSetId}`, sans `//` si l'URL racine finit par `/` |
 
 ## 5. Tests de performance
 
@@ -223,7 +272,7 @@ La couverture est mesurée avec les branches activées et fait échouer
 |---|---|
 | Algorithme de triangulation | 100 % |
 | Codec binaire | 100 % |
-| API HTTP | 90 % |
+| API HTTP (`app.py`, `point_set_client.py`) | 90 % |
 
 Ces seuils sont plus stricts pour l'algorithme et le codec : leur logique est
 pure, déterministe et entièrement testable sans service externe. L'API fait

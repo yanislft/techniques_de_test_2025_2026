@@ -2,10 +2,11 @@ VENV ?= .venv
 PYTHON ?= $(VENV)/bin/python
 
 # Couverture minimale par module (PLAN §6), sous la forme fichier:pourcentage.
-# Le module de l'API (90 %) sera ajouté quand il existera.
 COVERAGE_MIN = \
 	triangulator/triangulation.py:100 \
-	triangulator/codec.py:100
+	triangulator/codec.py:100 \
+	triangulator/app.py:90 \
+	triangulator/point_set_client.py:90
 
 .PHONY: install test unit_test perf_test coverage lint doc clean
 
