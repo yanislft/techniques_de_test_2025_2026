@@ -68,7 +68,10 @@ class StubPointSetManager:
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:  # noqa: N802 (nom imposé par http.server)
-                stub.requests.append(("GET", self.path))
+                # Chemin lu dans la ligne de requête brute : `self.path` est
+                # normalisé par `http.server` (`//pointset` y devient
+                # `/pointset`), ce qui masquerait un `//` envoyé par le client.
+                stub.requests.append(("GET", self.requestline.split()[1]))
                 if stub.hang:
                     stub._release.wait(timeout=10)
                 try:
