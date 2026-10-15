@@ -86,7 +86,11 @@ class StubPointSetManager:
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
         self._server.block_on_close = False
-        self._thread = threading.Thread(target=self._server.serve_forever)
+        # Par défaut, `serve_forever` ne voit la demande d'arrêt qu'au bout de
+        # 0,5 s, soit 0,5 s de plus pour chaque test qui utilise le serveur.
+        self._thread = threading.Thread(
+            target=self._server.serve_forever, kwargs={"poll_interval": 0.05}
+        )
         self._thread.start()
 
     @property
