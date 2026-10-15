@@ -24,17 +24,29 @@ valide doit respecter, quel que soit l'algorithme utilisé (voir §3).
 L'énoncé ne précise rien sur les points colinéaires, ni sur le cas où le
 `PointSet` contient moins de 3 points. Décision retenue :
 
-- 0, 1 ou 2 points, ou N ≥ 3 points tous colinéaires : ce sont des entrées
-  **valides mais dégénérées**. Aucun triangle non-dégénéré n'est
-  géométriquement possible. Réponse attendue : `200` avec les sommets fournis
-  et **0 triangle**, pas une erreur.
+- 0, 1 ou 2 points, ou N ≥ 3 points tous colinéaires : aucune triangulation
+  n'est possible. Réponse attendue : `400` (*Bad Request*) avec un corps JSON
+  conforme au schéma `Error`. Une seule règle, facile à énoncer et à tester :
+  « aucun triangle constructible → `400` ».
 - Le code `500` (*"triangulation algorithm failed"*) est réservé à une
-  **panne interne réelle** (exception non prévue), pas à ces cas d'entrée
-  prévisibles.
+  **panne interne réelle** (exception non prévue).
 
-Ce choix est motivé par le fait que ces entrées sont bien définies et
-prévisibles côté algorithme ; les traiter en erreur reviendrait à confondre
-"résultat trivial" et "échec".
+Justification, du point de vue des tests :
+
+- Avec un `200` et 0 triangle, un test d'API doit décoder le contenu binaire
+  pour savoir si l'appel a réussi ; avec un `400`, le code HTTP et le corps
+  `Error` suffisent à vérifier le contrat.
+- Un `200` laisse croire à un client que la triangulation a fonctionné ; un
+  `400` rend l'échec visible, sans qu'il ait à inspecter la réponse.
+- Les trois issues (succès, jeu de points inexploitable, panne interne)
+  correspondent à trois codes distincts (`200`, `400`, `500`) : un test peut
+  affirmer laquelle se produit sans ambiguïté.
+- Mettre les points colinéaires dans le même cas que « moins de 3 points »
+  évite une frontière arbitraire (2 points → `400`, 3 points alignés →
+  `200`) qui multiplierait les cas à tester.
+
+Le `400` n'est pas ici une erreur de format : c'est la requête, qui désigne un
+`PointSet` impossible à trianguler, qui est refusée.
 
 ### Format binaire
 
@@ -90,6 +102,10 @@ eux-mêmes. La propriété « tous les points d'entrée se retrouvent comme
 sommets en sortie, avec les mêmes coordonnées et le même effectif » relève
 donc de la réponse HTTP et est vérifiée au §4.
 
+Quand aucune triangulation n'est possible (§1), la fonction lève une erreur
+dédiée plutôt que de renvoyer une liste vide ; c'est l'API (§4) qui la
+traduit en `400`.
+
 ### Propriétés invariantes (vérifiées sur chaque jeu de points testé)
 
 - Chaque triangle référence 3 indices de sommets valides (dans les bornes) et
@@ -131,8 +147,9 @@ produits vectoriels grandissant comme ce carré.
 
 | Entrée | Résultat attendu |
 |---|---|
-| 0, 1 ou 2 points | 0 triangle, sommets renvoyés tels quels |
-| ≥ 3 points tous colinéaires | 0 triangle |
+| 0, 1 ou 2 points | Erreur « triangulation impossible » |
+| ≥ 3 points tous colinéaires | Erreur « triangulation impossible » |
+| Points dupliqués se réduisant à moins de 3 points distincts, ou à des points distincts tous alignés | Erreur « triangulation impossible » |
 | Exactement 3 points non alignés | 1 triangle, les 3 points |
 | 4 points formant un quadrilatère convexe | 2 triangles (propriétés générales du §3, sans imposer quelle diagonale) |
 | Points dupliqués (mêmes coordonnées) | Respect des invariants généraux, notamment "aucun triangle dégénéré" |
@@ -155,6 +172,8 @@ précisément chaque scénario sans dépendre d'un service externe réel).
 |---|---|
 | `pointSetId` valide, `PointSetManager` renvoie un `PointSet` correct | `200`, `Triangles` au format binaire correct (contenu re-décodé : sommets identiques aux points du `PointSet`, en coordonnées et en effectif, et triangles vérifiés via les invariants du §3, ce qui exerce aussi le codec) |
 | `pointSetId` mal formé (pas un UUID) | `400`, corps JSON conforme au schéma `Error` |
+| `PointSet` valide de 0, 1 ou 2 points | `400`, corps JSON conforme au schéma `Error` |
+| `PointSet` valide de ≥ 3 points tous colinéaires | `400`, corps JSON conforme au schéma `Error` |
 | `PointSetManager` renvoie 404 pour cet id | `404`, relayé tel quel |
 | `PointSetManager` injoignable (connexion refusée / timeout) | `503` |
 | `PointSetManager` renvoie des données corrompues/incohérentes (ex. taille annoncée ≠ taille réelle) | `500` — hypothèse : une entrée invalide venant d'un service interne (pas du client) est traitée comme une erreur interne, pas une erreur `400` (réservée aux erreurs imputables au client) |
@@ -174,18 +193,46 @@ d'exécution des tests courants.
   tailles croissantes (milliers à millions de points), le README citant
   explicitement la conversion binaire comme opération potentiellement
   coûteuse.
-- Ces tests enregistrent/affichent des mesures plutôt que d'imposer un seuil
-  strict et arbitraire (le temps dépend de la machine) ; un seuil large peut
-  être ajouté comme garde-fou de non-régression si jugé utile en cours
-  d'implémentation.
+Personne ne relit les sorties de ces tests en conditions réelles : un test de
+performance sans seuil ne détecte aucune régression. Chaque test **échoue**
+donc au-delà d'un seuil de validité, selon deux garde-fous complémentaires :
+
+- **Budget absolu** par taille de jeu de données : le temps mesuré ne doit pas
+  dépasser une valeur de référence multipliée par une marge (de l'ordre de ×3
+  à ×5). La valeur de référence est mesurée une fois l'implémentation
+  disponible ; la marge absorbe la variabilité entre machines et exécutions,
+  de sorte qu'une dégradation franche est détectée sans faux positifs
+  fréquents.
+- **Contrôle de croissance** : le temps pour 2N éléments ne doit pas dépasser
+  k fois le temps pour N (k étant déduit de la complexité de l'algorithme
+  retenu). Ce critère est relatif, donc indépendant de la machine, et détecte
+  une dérive de complexité qu'un budget absolu large laisserait passer.
+
+Les valeurs chiffrées ne sont volontairement pas figées dans ce plan : elles
+dépendent de l'algorithme finalement implémenté et seront calibrées après
+mesure. Elles seront regroupées en constantes nommées, au même endroit, pour
+qu'un recalibrage ne touche qu'une ligne.
 
 ## 6. Stratégie de couverture
 
-L'objectif est une couverture complète du code, mais la priorité reste la
-pertinence des tests plutôt que le pourcentage affiché. Les tests des §2 à §5
-sont construits pour couvrir un risque identifié (format binaire, invariants géométriques,
-chemins d'erreur HTTP, cas dégénérés, robustesse aux données externes) plutôt
-que pour simplement exécuter des lignes de code. Si la couverture mesurée
-révèle des lignes non couvertes par ces tests, elles seront examinées au cas
-par cas pour décider si un test pertinent manque, plutôt que d'ajouter un test
-uniquement pour faire monter le chiffre.
+La couverture est mesurée avec les branches activées et fait échouer
+`make coverage` en dessous des minimums suivants :
+
+| Module | Couverture minimale |
+|---|---|
+| Algorithme de triangulation | 100 % |
+| Codec binaire | 100 % |
+| API HTTP | 90 % |
+
+Ces seuils sont plus stricts pour l'algorithme et le codec : leur logique est
+pure, déterministe et entièrement testable sans service externe. L'API fait
+intervenir des chemins difficiles à provoquer (pannes réseau réelles, erreurs
+internes imprévues), d'où un seuil plus bas.
+
+Une ligne ou une branche non couverte est d'abord traitée comme un signal sur
+le **code**, pas sur les tests : si un test pertinent ne parvient pas à
+l'atteindre, c'est souvent que le code est trop complexe, redondant ou
+inutile, et on le simplifie ou on le supprime. On n'ajoute un test que s'il
+vérifie un vrai risque (§2 à §5), jamais uniquement pour faire monter le
+chiffre. Aucune exclusion de couverture (`# pragma: no cover`) n'est admise
+sans justification écrite à côté.

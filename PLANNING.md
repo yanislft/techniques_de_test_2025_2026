@@ -25,18 +25,18 @@
 
 **Objectif : produire `PLAN.md`, sans écrire de code.**
 
-- [ ] Lire en détail les specs OpenAPI [`api/triangulator.yml`](api/triangulator.yml)
+- [x] Lire en détail les specs OpenAPI [`api/triangulator.yml`](api/triangulator.yml)
       et [`api/point_set_manager.yml`](api/point_set_manager.yml).
-- [ ] Clarifier les formats binaires `PointSet` et `Triangles` (tailles, ordre des
+- [x] Clarifier les formats binaires `PointSet` et `Triangles` (tailles, ordre des
       champs, endianness à choisir puisqu'elle n'est pas précisée — la fixer et
       la documenter).
-- [ ] Esquisser l'architecture interne du `Triangulator` :
+- [x] Esquisser l'architecture interne du `Triangulator` :
   - module de (dé)sérialisation binaire (`codec`)
   - module algorithme de triangulation (pur, sans dépendance HTTP)
   - module client HTTP vers le `PointSetManager` (stdlib `urllib`, `flask` étant
     la seule dépendance tierce autorisée)
   - module API Flask (routes, gestion des codes d'erreur)
-- [ ] Rédiger `PLAN.md` en listant, pour chaque niveau, les cas à tester :
+- [x] Rédiger `PLAN.md` en listant, pour chaque niveau, les cas à tester :
   - **Codec binaire** : encode/decode `PointSet` (0 point, 1 point, N points),
     encode/decode `Triangles`, round-trip encode→decode, données tronquées ou
     malformées, valeurs limites (float NaN/inf, grands nombres de points).
@@ -53,7 +53,7 @@
     100, 1 000, 10 000 points), temps d'encode/decode binaire en fonction de N ;
     prévoir de les isoler (marker `pytest` dédié, ex. `@pytest.mark.perf`) pour
     respecter la contrainte `make unit_test` / `make perf_test`.
-- [ ] Relire `PLAN.md` en se demandant "est-ce que 100% de couverture avec ces
+- [x] Relire `PLAN.md` en se demandant "est-ce que 100% de couverture avec ces
       tests voudrait vraiment dire que le composant marche ?" pour éviter les
       tests creux.
 
@@ -65,24 +65,24 @@
 
 **Objectif : structure de projet posée, premiers tests écrits (en échec).**
 
-- [ ] Créer l'environnement virtuel, installer `requirements.txt` +
+- [x] Créer l'environnement virtuel, installer `requirements.txt` +
       `dev_requirements.txt`.
-- [ ] Mettre en place l'arborescence du package (ex. `triangulator/`,
+- [x] Mettre en place l'arborescence du package (ex. `triangulator/`,
       `tests/unit/`, `tests/perf/`, `tests/api/`).
-- [ ] Écrire le `Makefile` avec les cibles demandées : `test`, `unit_test`,
+- [x] Écrire le `Makefile` avec les cibles demandées : `test`, `unit_test`,
       `perf_test`, `coverage`, `lint`, `doc` (même si les commandes sous-jacentes
       échouent encore faute d'implémentation).
-- [ ] Configurer `pytest` pour séparer tests normaux et tests de performance
+- [x] Configurer `pytest` pour séparer tests normaux et tests de performance
       (marker + `pyproject.toml`/`pytest.ini`, `addopts` pour exclure `perf` par
       défaut sur `unit_test`).
-- [ ] Écrire les squelettes de modules (`codec.py`, `triangulation.py`, etc.) avec
+- [x] Écrire les squelettes de modules (`codec.py`, `triangulation.py`, etc.) avec
       signatures de fonctions, types, et docstrings (pour être `ruff`-compliant
       dès le départ sur la règle `D`), corps `raise NotImplementedError`.
-- [ ] Écrire les tests unitaires du **codec binaire** (encode/decode `PointSet` et
+- [x] Écrire les tests unitaires du **codec binaire** (encode/decode `PointSet` et
       `Triangles`) d'après `PLAN.md`.
-- [ ] Écrire les tests unitaires de l'**algorithme de triangulation** (propriétés
+- [x] Écrire les tests unitaires de l'**algorithme de triangulation** (propriétés
       + cas particuliers) d'après `PLAN.md`.
-- [ ] Lancer `ruff check` et corriger ce qui peut l'être dès maintenant (docstrings
+- [x] Lancer `ruff check` et corriger ce qui peut l'être dès maintenant (docstrings
       manquantes, imports, style) sur le code déjà écrit.
 
 **Fin de séance 2 : codec + algorithme couverts par des tests (rouges), lint
