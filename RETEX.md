@@ -1,1 +1,82 @@
-# TODO
+# Retour d'expérience
+
+> Version finale à rédiger en fin de projet. En attendant, la section
+> ci-dessous recense au fil de l'eau les écarts entre le plan et la réalité,
+> les décisions prises et les limites constatées.
+
+## Notes en cours
+
+### Plan initial (séance 1)
+
+- **Section codec absente.** Le premier `PLAN.md` ne prévoyait aucun test du
+  codec binaire, alors que le README cite la conversion binaire comme une
+  opération coûteuse et que le format laisse des choix ouverts (ordre des
+  octets, données tronquées, NaN/inf, précision float32). Ajoutée avant la
+  fin de la séance 1.
+- **Invariant mal placé.** « Tous les points d'entrée se retrouvent comme
+  sommets en sortie » figurait dans les tests de l'algorithme, alors que la
+  fonction ne renvoie que des indices de triangles : la propriété concerne
+  la réponse HTTP et a été déplacée vers les tests API.
+
+### Écriture des tests (séance 2)
+
+- **Invariants insuffisants.** En écrivant l'oracle géométrique, on a
+  constaté qu'un résultat ignorant un point intérieur respectait tous les
+  invariants prévus (l'aire couverte reste celle de l'enveloppe convexe).
+  Deux invariants ajoutés : chaque point distinct est utilisé, et aucun
+  point ne se trouve sur un triangle sans en être un sommet (pas de
+  « jonction en T »). Le nombre de triangles (`2n - h - 2`) est aussi
+  vérifié quand il est connu.
+- **Tester l'oracle.** Un oracle trop permissif rendrait tous les tests de
+  triangulation verts à tort ; il est donc testé (triangulations correctes
+  acceptées, triangulations fausses à un seul défaut rejetées). Cela a
+  servi immédiatement : un cas de test de l'oracle affirmait un
+  chevauchement entre deux triangles qui ne se touchaient qu'en un point.
+  C'est le cas de test qui était faux, pas l'oracle.
+- **Tolérance numérique.** Une tolérance fixe (`1e-9`) aurait rejeté des
+  triangulations correctes avec de grandes coordonnées, les produits
+  vectoriels grandissant comme le carré des coordonnées. Rendue
+  proportionnelle au carré de l'échelle des points.
+- **Indépendance des tests du codec.** Les octets de référence sont écrits
+  en dur, et les entrées du décodeur sont construites avec `struct` plutôt
+  qu'avec l'encodeur, pour qu'un bug de l'encodeur ne fasse pas échouer les
+  tests du décodeur.
+- **Validation des tests eux-mêmes.** Avant l'implémentation, les tests ont
+  été exécutés contre des implémentations jetables : une correcte (tous
+  verts, donc satisfaisables) et des versions volontairement buggées
+  (`<` remplacé par `<=`, ancien contrat renvoyant `[]`, tolérance trop
+  large, algorithme quadratique), chacune détectée.
+
+### Révision du plan (après la séance 2)
+
+- **Cas dégénérés : `200` + 0 triangle → `400`.** Changement de contrat :
+  une triangulation impossible devient une erreur dédiée
+  (`TriangulationError`) traduite en `400` par l'API. Conséquences : tests
+  réécrits avec `pytest.raises`, ajout d'un test de **frontière** (points
+  presque alignés, qui doivent être triangulés), cas de l'oracle acceptant
+  `[]` retirés.
+- **Performance : mesurer ne suffit pas.** Le plan initial se contentait
+  d'afficher des durées, ce qui ne détecte aucune régression puisque
+  personne ne relit les sorties. Ajout d'un budget absolu (référence ×
+  marge) et d'un contrôle de croissance (t(2N) / t(N) borné), indépendant
+  de la machine. Les références restent vides tant que l'implémentation
+  n'existe pas : un test non calibré échoue en indiquant la valeur à
+  reporter, pour que le calibrage ne puisse pas être oublié.
+- **Couverture : objectif chiffré par module.** 100 % pour l'algorithme et
+  le codec, 90 % pour l'API, vérifiés par `make coverage`.
+
+### Limites constatées (à surveiller)
+
+- La couverture actuelle de 100 % est triviale : chaque fonction se réduit à
+  `raise NotImplementedError`. Les seuils ne seront significatifs qu'avec
+  l'implémentation.
+- Le test « compteur énorme » du codec vérifie qu'une erreur est levée, mais
+  ne peut pas prouver qu'aucune allocation géante n'a été tentée.
+- Des points flottants aléatoires ne sont presque jamais alignés : seuls les
+  tests sur entiers, sur grille et sur points alignés détectent les bugs
+  liés aux alignements.
+- Certaines références de perf sont inférieures à la milliseconde : à cette
+  échelle, le bruit de mesure peut dépasser la marge et rendre les tests
+  instables une fois calibrés.
+- Les tests de perf mesurent l'algorithme et le codec dans le processus de
+  pytest, sans le coût HTTP.
