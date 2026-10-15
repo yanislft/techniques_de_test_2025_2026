@@ -81,7 +81,7 @@ champs.
 | `PointSet` de N points | Taille `4 + 8N`, ordre des points conservé |
 | `Triangles` connu (3 sommets, 1 triangle) | Octets de référence exacts |
 | `Triangles` de N sommets et T triangles | Taille `4 + 8N + 4 + 12T`, la 1re partie est exactement le `PointSet` des sommets |
-| Sommets sans triangle (cas dégénéré) | Compteur de triangles à 0, aller-retour correct |
+| Sommets sans triangle (permis par le format, même si l'API n'en produit jamais, cf. §1) | Compteur de triangles à 0, aller-retour correct |
 | Aller-retour sur des valeurs représentables en float32 | Valeurs identiques |
 | Aller-retour sur des valeurs non représentables (ex. 0.1) | Égalité à la précision float32 près |
 | Coordonnée NaN, ±inf ou hors de la plage float32 (encodage) | Erreur |
@@ -193,6 +193,7 @@ d'exécution des tests courants.
   tailles croissantes (milliers à millions de points), le README citant
   explicitement la conversion binaire comme opération potentiellement
   coûteuse.
+
 Personne ne relit les sorties de ces tests en conditions réelles : un test de
 performance sans seuil ne détecte aucune régression. Chaque test **échoue**
 donc au-delà d'un seuil de validité, selon deux garde-fous complémentaires :

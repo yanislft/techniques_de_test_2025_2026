@@ -1,6 +1,12 @@
 VENV ?= .venv
 PYTHON ?= $(VENV)/bin/python
 
+# Couverture minimale par module (PLAN §6), sous la forme fichier:pourcentage.
+# Le module de l'API (90 %) sera ajouté quand il existera.
+COVERAGE_MIN = \
+	triangulator/triangulation.py:100 \
+	triangulator/codec.py:100
+
 .PHONY: install test unit_test perf_test coverage lint doc clean
 
 install:
@@ -16,12 +22,21 @@ unit_test:
 perf_test:
 	$(PYTHON) -m pytest -m perf -s
 
-# Le rapport est généré même si des tests échouent, le code de sortie
-# restant celui de pytest.
+# Le rapport est généré même si des tests échouent. La cible échoue si un
+# test échoue ou si un module est sous son minimum de COVERAGE_MIN.
 coverage:
 	$(PYTHON) -m coverage run -m pytest -m "not perf"; status=$$?; \
 	$(PYTHON) -m coverage report; \
 	$(PYTHON) -m coverage html; \
+	for rule in $(COVERAGE_MIN); do \
+		file=$${rule%:*}; min=$${rule##*:}; \
+		if $(PYTHON) -m coverage report --include="$$file" \
+			--fail-under="$$min" > /dev/null 2>&1; then \
+			echo "Couverture OK : $$file >= $$min %"; \
+		else \
+			echo "Couverture insuffisante : $$file < $$min %"; status=1; \
+		fi; \
+	done; \
 	exit $$status
 
 lint:

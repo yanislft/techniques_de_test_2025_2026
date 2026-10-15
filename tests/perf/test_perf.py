@@ -1,15 +1,22 @@
-"""Mesures de performance de la triangulation et du codec (PLAN.md §5).
+"""Tests de performance de la triangulation et du codec (PLAN.md §5).
 
 Tous les tests de ce module portent le marker `perf` : ils sont exclus de
 `make unit_test` et seuls exécutés par `make perf_test`.
 
-Ils mesurent et affichent des durées pour des tailles d'entrée croissantes,
-afin d'observer la tendance : une durée qui croît beaucoup plus vite que la
-taille trahit un algorithme mal implémenté. Le temps dépendant de la
-machine, ils n'imposent qu'un garde-fou volontairement large
-(`TIME_LIMIT_S`), qui ne détecte que les dérives grossières.
+Chaque test échoue au-delà d'un seuil, selon deux garde-fous :
 
-Chaque mesure est le minimum de plusieurs exécutions : le minimum est la
+- **budget absolu** : pour une opération et une taille données, la durée ne
+  doit pas dépasser `MARGIN` fois la référence de `REFERENCE_S` ;
+- **contrôle de croissance** : la durée pour 2N éléments ne doit pas dépasser
+  `GROWTH_MAX` fois la durée pour N. Ce critère est relatif, donc
+  indépendant de la machine.
+
+Tous les seuils sont regroupés ci-dessous. Les références ne peuvent être
+mesurées qu'une fois l'implémentation écrite : tant qu'une référence manque,
+le test correspondant échoue en indiquant la durée mesurée, à reporter dans
+`REFERENCE_S`.
+
+Chaque durée est le minimum de `REPEAT` exécutions : le minimum est la
 valeur la moins perturbée par le reste de la machine (autres processus,
 ramasse-miettes).
 """
@@ -27,16 +34,51 @@ from triangulator.codec import (
     encode_point_set,
     encode_triangles,
 )
-from triangulator.models import Point
+from triangulator.models import Point, Triangle
 from triangulator.triangulation import triangulate
 
 pytestmark = pytest.mark.perf
 
-TIME_LIMIT_S = 30.0
-"""Garde-fou large contre une dérive grossière, pas un objectif de perf."""
+# --- Seuils (à calibrer après implémentation) --------------------------------
 
-REPEAT = 3
+MARGIN = 4.0
+"""Marge du budget absolu : tolère des machines ou exécutions 4x plus lentes."""
+
+REFERENCE_S: dict[str, float] = {
+    # Durées de référence en secondes, mesurées sur l'implémentation finale.
+    # Clé : "<opération>/n=<taille>", telle qu'affichée par le test en échec.
+    # Exemple : "triangulate/random/n=1000": 0.0012,
+}
+"""Durées de référence du budget absolu, par opération et par taille."""
+
+GROWTH_MAX = {
+    "triangulate": 3.0,
+    "codec": 3.0,
+}
+"""Rapport maximal t(2N) / t(N), par famille d'opérations.
+
+Doubler N multiplie la durée par ~2 pour un algorithme en O(N), par ~2,2
+pour O(N log N), par 4 pour O(N²) et par 8 pour O(N³). La limite de 3
+accepte O(N log N) avec une marge pour le bruit de mesure, et rejette
+O(N²). À ajuster si l'algorithme retenu a une autre complexité.
+"""
+
+REPEAT = 5
 """Nombre d'exécutions par mesure."""
+
+# --- Tailles mesurées --------------------------------------------------------
+
+TRIANGULATION_SIZES = [100, 1_000, 4_000]
+CODEC_SIZES = [1_000, 100_000, 1_000_000]
+
+TRIANGULATION_GROWTH_N = 2_000
+"""N du contrôle de croissance de la triangulation (comparé à 2N)."""
+
+CODEC_GROWTH_N = 250_000
+"""N du contrôle de croissance du codec (comparé à 2N)."""
+
+
+# --- Jeux de données ---------------------------------------------------------
 
 
 def random_points(n: int, seed: int = 0) -> list[Point]:
@@ -46,9 +88,9 @@ def random_points(n: int, seed: int = 0) -> list[Point]:
 
 
 def grid_points(n: int) -> list[Point]:
-    """Grille d'environ `n` points (nombreux points alignés)."""
-    side = max(2, math.isqrt(n))
-    return [(float(x), float(y)) for x in range(side) for y in range(side)]
+    """Exactement `n` points pris dans une grille (nombreux points alignés)."""
+    side = math.isqrt(n - 1) + 1 if n > 0 else 0
+    return [(float(i % side), float(i // side)) for i in range(n)]
 
 
 def circle_points(n: int) -> list[Point]:
@@ -66,6 +108,17 @@ DISTRIBUTIONS: dict[str, Callable[[int], list[Point]]] = {
 }
 
 
+def fake_triangles(n: int) -> list[Triangle]:
+    """~2n triangles aux indices valides, la taille d'une triangulation de n points.
+
+    Seul le codec est mesuré : inutile de calculer une vraie triangulation.
+    """
+    return [(i % n, (i + 1) % n, (i + 2) % n) for i in range(2 * n)]
+
+
+# --- Outils de mesure et de vérification -------------------------------------
+
+
 def measure(func: Callable[[], object]) -> float:
     """Exécute `func` `REPEAT` fois et renvoie la meilleure durée (s)."""
     durations = []
@@ -76,63 +129,122 @@ def measure(func: Callable[[], object]) -> float:
     return min(durations)
 
 
-def report(record_property, label: str, n: int, duration: float) -> None:
-    """Affiche une mesure et l'enregistre dans le rapport JUnit de pytest."""
-    record_property(f"{label}[n={n}]_seconds", duration)
-    per_item_us = duration / n * 1e6 if n else 0.0
-    print(
-        f"\n[perf] {label:<26} n={n:>9,}  {duration * 1e3:10.2f} ms"
-        f"  ({per_item_us:7.2f} µs/point)"
+def check_budget(record_property, key: str, duration: float) -> None:
+    """Affiche une mesure et vérifie qu'elle respecte son budget absolu."""
+    record_property(f"{key}_seconds", duration)
+    print(f"\n[perf] {key:<34} {duration * 1e3:10.3f} ms")
+    reference = REFERENCE_S.get(key)
+    if reference is None:
+        pytest.fail(
+            f"référence non calibrée pour {key!r} : mesuré {duration:.6f} s, "
+            f"à reporter dans REFERENCE_S"
+        )
+    budget = reference * MARGIN
+    assert duration <= budget, (
+        f"{key} : {duration:.6f} s dépasse le budget de {budget:.6f} s "
+        f"(référence {reference:.6f} s x marge {MARGIN})"
     )
 
 
-# --- Triangulation -----------------------------------------------------------
+def check_growth(
+    record_property, key: str, family: str, t_n: float, t_2n: float
+) -> None:
+    """Affiche le rapport t(2N) / t(N) et vérifie qu'il reste sous la limite."""
+    ratio = t_2n / t_n
+    record_property(f"{key}_growth_ratio", ratio)
+    print(f"\n[perf] {key:<34} t(2N)/t(N) = {ratio:5.2f}")
+    limit = GROWTH_MAX[family]
+    assert ratio <= limit, (
+        f"{key} : doubler N multiplie la durée par {ratio:.2f} "
+        f"(limite {limit}) — complexité plus élevée que prévu ?"
+    )
 
 
-@pytest.mark.parametrize("n", [10, 100, 1_000, 5_000])
+# --- Triangulation : budget absolu -------------------------------------------
+
+
+@pytest.mark.parametrize("n", TRIANGULATION_SIZES)
 @pytest.mark.parametrize("distribution", DISTRIBUTIONS)
-def test_triangulation_time(distribution, n, record_property):
+def test_triangulation_budget(distribution, n, record_property):
     """Durée de la triangulation selon la taille et la répartition des points."""
     points = DISTRIBUTIONS[distribution](n)
     duration = measure(lambda: triangulate(points))
-    report(record_property, f"triangulate/{distribution}", len(points), duration)
-    assert duration < TIME_LIMIT_S
+    check_budget(record_property, f"triangulate/{distribution}/n={n}", duration)
 
 
-# --- Codec -------------------------------------------------------------------
+# --- Triangulation : contrôle de croissance ----------------------------------
 
 
-@pytest.mark.parametrize("n", [1_000, 100_000, 1_000_000])
-def test_point_set_codec_time(n, record_property):
-    """Durée d'encodage puis de décodage d'un `PointSet` de `n` points."""
+@pytest.mark.parametrize("distribution", DISTRIBUTIONS)
+def test_triangulation_growth(distribution, record_property):
+    """Doubler le nombre de points ne doit pas exploser la durée."""
+    n = TRIANGULATION_GROWTH_N
+    points_n = DISTRIBUTIONS[distribution](n)
+    points_2n = DISTRIBUTIONS[distribution](2 * n)
+    t_n = measure(lambda: triangulate(points_n))
+    t_2n = measure(lambda: triangulate(points_2n))
+    key = f"triangulate/{distribution}/n={n}"
+    check_growth(record_property, key, "triangulate", t_n, t_2n)
+
+
+# --- Codec : budget absolu ---------------------------------------------------
+
+
+@pytest.mark.parametrize("n", CODEC_SIZES)
+def test_point_set_encode_budget(n, record_property):
+    """Durée d'encodage d'un `PointSet` de `n` points."""
     points = random_points(n)
-    data = encode_point_set(points)
-
-    encode_duration = measure(lambda: encode_point_set(points))
-    decode_duration = measure(lambda: decode_point_set(data))
-
-    report(record_property, "encode_point_set", n, encode_duration)
-    report(record_property, "decode_point_set", n, decode_duration)
-    assert encode_duration < TIME_LIMIT_S
-    assert decode_duration < TIME_LIMIT_S
+    duration = measure(lambda: encode_point_set(points))
+    check_budget(record_property, f"encode_point_set/n={n}", duration)
 
 
-@pytest.mark.parametrize("n", [1_000, 100_000, 1_000_000])
-def test_triangles_codec_time(n, record_property):
-    """Durée d'encodage puis de décodage de `Triangles` (n sommets, ~2n triangles).
+@pytest.mark.parametrize("n", CODEC_SIZES)
+def test_point_set_decode_budget(n, record_property):
+    """Durée de décodage d'un `PointSet` de `n` points."""
+    data = encode_point_set(random_points(n))
+    duration = measure(lambda: decode_point_set(data))
+    check_budget(record_property, f"decode_point_set/n={n}", duration)
 
-    Une triangulation de n points compte au plus 2n - 5 triangles : on
-    mesure donc sur 2n triangles aux indices valides, sans calculer de vraie
-    triangulation (seul le codec est mesuré ici).
-    """
-    points = random_points(n)
-    triangles = [(i % n, (i + 1) % n, (i + 2) % n) for i in range(2 * n)]
-    data = encode_triangles(points, triangles)
 
-    encode_duration = measure(lambda: encode_triangles(points, triangles))
-    decode_duration = measure(lambda: decode_triangles(data))
+@pytest.mark.parametrize("n", CODEC_SIZES)
+def test_triangles_encode_budget(n, record_property):
+    """Durée d'encodage de `Triangles` (n sommets, ~2n triangles)."""
+    points, triangles = random_points(n), fake_triangles(n)
+    duration = measure(lambda: encode_triangles(points, triangles))
+    check_budget(record_property, f"encode_triangles/n={n}", duration)
 
-    report(record_property, "encode_triangles", n, encode_duration)
-    report(record_property, "decode_triangles", n, decode_duration)
-    assert encode_duration < TIME_LIMIT_S
-    assert decode_duration < TIME_LIMIT_S
+
+@pytest.mark.parametrize("n", CODEC_SIZES)
+def test_triangles_decode_budget(n, record_property):
+    """Durée de décodage de `Triangles` (n sommets, ~2n triangles)."""
+    data = encode_triangles(random_points(n), fake_triangles(n))
+    duration = measure(lambda: decode_triangles(data))
+    check_budget(record_property, f"decode_triangles/n={n}", duration)
+
+
+# --- Codec : contrôle de croissance ------------------------------------------
+
+
+def _codec_operations(n: int) -> dict[str, Callable[[], object]]:
+    """Les quatre opérations du codec, prêtes à être mesurées pour `n`."""
+    points, triangles = random_points(n), fake_triangles(n)
+    point_set_data = encode_point_set(points)
+    triangles_data = encode_triangles(points, triangles)
+    return {
+        "encode_point_set": lambda: encode_point_set(points),
+        "decode_point_set": lambda: decode_point_set(point_set_data),
+        "encode_triangles": lambda: encode_triangles(points, triangles),
+        "decode_triangles": lambda: decode_triangles(triangles_data),
+    }
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["encode_point_set", "decode_point_set", "encode_triangles", "decode_triangles"],
+)
+def test_codec_growth(operation, record_property):
+    """Doubler la taille des données ne doit pas exploser la durée du codec."""
+    n = CODEC_GROWTH_N
+    t_n = measure(_codec_operations(n)[operation])
+    t_2n = measure(_codec_operations(2 * n)[operation])
+    check_growth(record_property, f"{operation}/n={n}", "codec", t_n, t_2n)
