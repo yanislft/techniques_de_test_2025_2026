@@ -291,6 +291,6 @@ def test_triangles_round_trip():
 
 
 def test_triangles_round_trip_without_triangles():
-    """Des sommets sans triangle (cas dégénéré) font un aller-retour correct."""
+    """Un compteur de triangles à 0, permis par le format, fait l'aller-retour."""
     data = encode_triangles(SQUARE[:2], [])
     assert decode_triangles(data) == (SQUARE[:2], [])

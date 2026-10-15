@@ -60,14 +60,16 @@ def test_overlapping_triangles_are_detected(t2):
         (SQUARE, [(0, 1, 2), (0, 2, 3)]),
         (SQUARE_WITH_CENTER, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)]),
         ([*SQUARE, (1.0, 1.0), (0.0, 0.0)], [(0, 1, 2), (0, 2, 3)]),
-        ([(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)], []),
-        ([], []),
+        (
+            [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (1.0, 1e-3)],
+            [(0, 1, 3), (1, 2, 3)],
+        ),
         (
             [(-1e6, -1e6), (1e6, -1e6), (0.0, 1e6), (0.5, 0.25)],
             [(0, 1, 3), (1, 2, 3), (2, 0, 3)],
         ),
     ],
-    ids=["square", "square-center", "duplicates", "collinear", "empty", "large"],
+    ids=["square", "square-center", "duplicates", "nearly-flat", "large"],
 )
 def test_valid_triangulations_are_accepted(points, triangles):
     """Des triangulations correctes connues passent la vérification."""

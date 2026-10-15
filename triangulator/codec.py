@@ -1,7 +1,6 @@
 """(Dé)sérialisation des représentations binaires `PointSet` et `Triangles`.
 
-L'énoncé ne fixe pas l'ordre des octets : ce module utilise le
-**little-endian** pour tous les champs.
+Tous les champs sont encodés en **little-endian**.
 
 - `PointSet` : un `unsigned long` (4 octets) donnant le nombre N de points,
   puis N fois deux `float` (4 octets chacun) pour X et Y.
