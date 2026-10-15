@@ -107,12 +107,12 @@ propre sur le code existant.**
 - [x] Écrire les tests de performance (`tests/perf/`), avec le marker dédié, pour
       la triangulation et le codec, sur plusieurs tailles de jeux de points.
       (Fait en avance, après la séance 2.)
-- [ ] Vérifier que `make test`, `make unit_test`, `make perf_test` s'exécutent
+- [x] Vérifier que `make test`, `make unit_test`, `make perf_test` s'exécutent
       bien (échouent pour cause de `NotImplementedError`, mais ne plantent pas
       pour des raisons de configuration).
-- [ ] Vérifier la config de `coverage` (`make coverage` doit tourner, même avec un
+- [x] Vérifier la config de `coverage` (`make coverage` doit tourner, même avec un
       taux de couverture encore partiel côté implémentation).
-- [ ] `ruff check` sur l'ensemble du projet, correction au fil de l'eau.
+- [x] `ruff check` sur l'ensemble du projet, correction au fil de l'eau.
 
 **Fin de séance 3 : tout le setup de test est en place et exécutable.**
 
