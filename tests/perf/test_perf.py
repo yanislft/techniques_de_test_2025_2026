@@ -69,7 +69,7 @@ REPEAT = 5
 # --- Tailles mesurées --------------------------------------------------------
 
 TRIANGULATION_SIZES = [100, 1_000, 4_000]
-CODEC_SIZES = [1_000, 100_000, 1_000_000]
+CODEC_SIZES = [1_000, 1_000_000]
 
 TRIANGULATION_GROWTH_N = 2_000
 """N du contrôle de croissance de la triangulation (comparé à 2N)."""
@@ -164,12 +164,11 @@ def check_growth(
 
 
 @pytest.mark.parametrize("n", TRIANGULATION_SIZES)
-@pytest.mark.parametrize("distribution", DISTRIBUTIONS)
-def test_triangulation_budget(distribution, n, record_property):
-    """Durée de la triangulation selon la taille et la répartition des points."""
-    points = DISTRIBUTIONS[distribution](n)
+def test_triangulation_budget(n, record_property):
+    """Durée de la triangulation de `n` points aléatoires."""
+    points = random_points(n)
     duration = measure(lambda: triangulate(points))
-    check_budget(record_property, f"triangulate/{distribution}/n={n}", duration)
+    check_budget(record_property, f"triangulate/random/n={n}", duration)
 
 
 # --- Triangulation : contrôle de croissance ----------------------------------

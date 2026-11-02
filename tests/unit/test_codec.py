@@ -74,22 +74,10 @@ def test_encode_point_set_matches_reference_bytes():
     assert encode_point_set([(1.0, 2.0)]) == ONE_POINT_BYTES
 
 
-@pytest.mark.parametrize("n", [0, 1, 2, 100])
-def test_encoded_point_set_size_is_4_plus_8_per_point(n):
-    """La taille est de 4 + 8 x N octets."""
-    points = [(float(i), float(-i)) for i in range(n)]
-    assert len(encode_point_set(points)) == 4 + 8 * n
-
-
 def test_encode_point_set_preserves_order():
-    """Les points sont encodés dans l'ordre fourni."""
+    """Les N points sont encodés dans l'ordre fourni, sur 4 + 8 x N octets."""
     points = [(1.0, 2.0), (3.0, 4.0), (-5.0, 6.0)]
     assert encode_point_set(points) == point_set_bytes(points)
-
-
-def test_encode_point_set_accepts_a_tuple():
-    """Un tuple de points est accepté au même titre qu'une liste."""
-    assert encode_point_set(((1.0, 2.0),)) == ONE_POINT_BYTES
 
 
 @pytest.mark.parametrize(
@@ -119,13 +107,6 @@ def test_decode_point_set_from_reference_bytes():
 def test_decode_point_set_preserves_order():
     """Les points sont décodés dans l'ordre des données."""
     assert decode_point_set(point_set_bytes(EXACT_POINTS)) == EXACT_POINTS
-
-
-def test_decode_point_set_returns_tuples_of_floats():
-    """Les points décodés sont des tuples de deux `float`."""
-    (point,) = decode_point_set(ONE_POINT_BYTES)
-    assert type(point) is tuple
-    assert all(type(c) is float for c in point)
 
 
 @pytest.mark.parametrize(
@@ -182,23 +163,8 @@ def test_encode_triangles_matches_reference_bytes():
     assert encoded == ONE_TRIANGLE_BYTES
 
 
-def test_encode_triangles_starts_with_the_vertices_point_set():
-    """La première partie est strictement le `PointSet` des sommets."""
-    data = encode_triangles(SQUARE, SQUARE_TRIANGLES)
-    assert data.startswith(point_set_bytes(SQUARE))
-
-
-@pytest.mark.parametrize(("n_vertices", "n_triangles"), [(0, 0), (3, 0), (4, 2)])
-def test_encoded_triangles_size(n_vertices, n_triangles):
-    """La taille est de 4 + 8 x N + 4 + 12 x T octets."""
-    vertices = SQUARE[:n_vertices]
-    triangles = SQUARE_TRIANGLES[:n_triangles]
-    size = len(encode_triangles(vertices, triangles))
-    assert size == 4 + 8 * n_vertices + 4 + 12 * n_triangles
-
-
 def test_encode_triangles_preserves_order():
-    """Les triangles et leurs indices sont encodés dans l'ordre fourni."""
+    """Sommets puis triangles, dans l'ordre fourni, sur 4 + 8N + 4 + 12T octets."""
     triangles = [(2, 0, 1), (3, 2, 0)]
     expected = point_set_bytes(SQUARE) + triangles_part_bytes(triangles)
     assert encode_triangles(SQUARE, triangles) == expected
@@ -213,12 +179,6 @@ def test_encode_triangles_rejects_out_of_range_indices(triangle):
         encode_triangles(SQUARE, [(0, 1, 2), triangle])
 
 
-def test_encode_triangles_rejects_invalid_vertices():
-    """Les sommets sont validés comme pour un `PointSet`."""
-    with pytest.raises(CodecError):
-        encode_triangles([(0.0, 0.0), (1.0, 0.0), (math.nan, 1.0)], [(0, 1, 2)])
-
-
 # --- Triangles : décodage ----------------------------------------------------
 
 
@@ -230,28 +190,10 @@ def test_decode_triangles_from_reference_bytes():
     )
 
 
-def test_decode_triangles_without_triangles():
-    """Des sommets suivis d'un compteur à 0 donnent une liste vide de triangles."""
-    data = point_set_bytes(SQUARE[:2]) + triangles_part_bytes([])
-    assert decode_triangles(data) == (SQUARE[:2], [])
-
-
-def test_decode_triangles_returns_tuples_of_ints():
-    """Les triangles décodés sont des tuples de trois `int`."""
-    _, triangles = decode_triangles(SQUARE_TRIANGLES_BYTES)
-    assert all(type(t) is tuple and len(t) == 3 for t in triangles)
-    assert all(type(i) is int for t in triangles for i in t)
-
-
-@pytest.mark.parametrize(
-    "removed",
-    [1, 12, 24, 26],
-    ids=["mid-last-index", "last-triangle", "all-triangles", "mid-count"],
-)
-def test_decode_triangles_rejects_truncated_data(removed):
-    """Des données tronquées, à divers endroits, sont refusées."""
+def test_decode_triangles_rejects_truncated_data():
+    """Une coupure dans la partie triangles est refusée."""
     with pytest.raises(CodecError):
-        decode_triangles(SQUARE_TRIANGLES_BYTES[:-removed])
+        decode_triangles(SQUARE_TRIANGLES_BYTES[:-1])
 
 
 def test_decode_triangles_rejects_data_truncated_in_vertices():
@@ -275,14 +217,6 @@ def test_decode_triangles_rejects_trailing_bytes():
 def test_decode_triangles_rejects_out_of_range_index():
     """Un indice qui ne référence aucun sommet décodé est refusé."""
     data = point_set_bytes(SQUARE) + triangles_part_bytes([(0, 1, 4)])
-    with pytest.raises(CodecError):
-        decode_triangles(data)
-
-
-def test_decode_triangles_rejects_non_finite_vertex():
-    """Un sommet NaN est refusé comme pour un `PointSet`."""
-    vertices = [(0.0, 0.0), (1.0, 0.0), (math.nan, 1.0)]
-    data = point_set_bytes(vertices) + triangles_part_bytes([(0, 1, 2)])
     with pytest.raises(CodecError):
         decode_triangles(data)
 

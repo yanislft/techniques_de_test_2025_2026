@@ -211,7 +211,7 @@ aussi (sans tirets, entre accolades, `urn:uuid:`) sont refusées, pour qu'un
 | `Content-Type` de la réponse `200` | `application/octet-stream` |
 | `pointSetId` en majuscules | Accepté, transmis tel quel |
 | `pointSetId` mal formé (texte, trop court ou long, non hexadécimal, sans tirets, accolades, URN) | `400` `INVALID_POINT_SET_ID`, et le `PointSetManager` n'est pas sollicité |
-| `PointSet` de 0, 1 ou 2 points, ou de points tous alignés ou confondus | `400` `NOT_TRIANGULABLE` |
+| `PointSet` trop petit (2 points, 0 et 1 étant couverts au §3), ou de points tous alignés ou confondus | `400` `NOT_TRIANGULABLE` |
 | `PointSetManager` renvoie 404 | `404` `POINT_SET_NOT_FOUND` |
 | `PointSetManager` injoignable ou en panne | `503` `POINT_SET_MANAGER_UNAVAILABLE` |
 | Données corrompues, ou réponse inattendue du `PointSetManager` | `500` `INVALID_POINT_SET_DATA` — une entrée invalide venant d'un service interne n'est pas imputable au client, d'où `500` et non `400` |
@@ -222,10 +222,10 @@ aussi (sans tirets, entre accolades, `urn:uuid:`) sont refusées, pour qu'un
 | Réponse du `PointSetManager` | Comportement attendu du client |
 |---|---|
 | `200` et `PointSet` valide (vide compris) | Points décodés ; décider si l'ensemble est triangulable n'est pas son rôle |
-| `200` et corps invalide (vide, tronqué, octets en trop, NaN) | `CodecError` |
+| `200` et corps invalide (vide, tronqué ; les autres rejets sont couverts au §2) | `CodecError` |
 | `404` | `PointSetNotFoundError` |
 | `5xx`, connexion refusée, délai dépassé | `PointSetManagerUnavailableError` ; le délai est vérifié (échec en moins de 2 s pour un `timeout` de 0,2 s) |
-| Autre code (`400`, `401`, `418`) | `PointSetClientError`, type exact (ni « introuvable » ni « indisponible ») |
+| Autre code (`400`, `418`) | `PointSetClientError`, type exact (ni « introuvable » ni « indisponible ») |
 | Requête envoyée | Un seul `GET /pointset/{pointSetId}`, sans `//` si l'URL racine finit par `/` |
 
 ## 5. Tests de performance

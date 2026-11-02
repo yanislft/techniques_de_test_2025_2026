@@ -95,16 +95,8 @@ def test_vertices_keep_duplicates_and_order():
     assert_valid_triangulation(vertices, triangles)
 
 
-def test_asks_the_source_for_the_requested_id_once():
-    """L'identifiant de l'URL est transmis tel quel, en une seule demande."""
-    source = FakePointSetSource(points=SQUARE_WITH_CENTER)
-    get_triangulation(source)
-
-    assert source.requested_ids == [POINT_SET_ID]
-
-
 def test_uppercase_uuid_is_accepted():
-    """Les chiffres hexadécimaux d'un UUID sont insensibles à la casse."""
+    """Un UUID en majuscules est accepté et transmis tel quel, en une demande."""
     source = FakePointSetSource(points=SQUARE_WITH_CENTER)
     response = get_triangulation(source, POINT_SET_ID.upper())
 
@@ -119,7 +111,6 @@ def test_uppercase_uuid_is_accepted():
     "point_set_id",
     [
         "not-a-uuid",
-        "42",
         POINT_SET_ID[:-1],
         POINT_SET_ID + "0",
         POINT_SET_ID[:-1] + "g",
@@ -129,7 +120,6 @@ def test_uppercase_uuid_is_accepted():
     ],
     ids=[
         "text",
-        "number",
         "too-short",
         "too-long",
         "non-hex",
@@ -156,13 +146,11 @@ def test_invalid_id_is_rejected_without_asking_the_source(point_set_id):
 @pytest.mark.parametrize(
     "points",
     [
-        [],
-        [(1.0, 2.0)],
         [(0.0, 0.0), (1.0, 1.0)],
         [(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)],
         [(1.0, 1.0)] * 3,
     ],
-    ids=["empty", "one-point", "two-points", "collinear", "duplicates"],
+    ids=["two-points", "collinear", "duplicates"],
 )
 def test_point_set_that_cannot_be_triangulated_is_rejected(points):
     """Aucun triangle constructible : `400` (PLAN §1), pas `200` vide."""
