@@ -212,6 +212,26 @@ def test_unexpected_internal_error_gives_500():
     assert "secret interne" not in response.get_data(as_text=True)
 
 
+def test_triangulation_algorithm_failure_gives_500(monkeypatch):
+    """Une panne de l'algorithme devient un `500` JSON, sans détail interne.
+
+    La source fonctionne : seule la protection autour de l'algorithme est
+    vérifiée ici. `raising=False` car le squelette de `app` n'importe pas
+    encore `triangulate`.
+    """
+
+    def failing_triangulate(points):
+        raise RuntimeError("secret interne")
+
+    monkeypatch.setattr(
+        "triangulator.app.triangulate", failing_triangulate, raising=False
+    )
+    response = get_triangulation(FakePointSetSource(points=SQUARE_WITH_CENTER))
+
+    assert_error(response, 500, "TRIANGULATION_FAILED")
+    assert "secret interne" not in response.get_data(as_text=True)
+
+
 # --- Bout en bout : API + vrai client HTTP + serveur local -------------------
 
 

@@ -1,14 +1,8 @@
 # Planning de réalisation du TP — Triangulator
 
-> Hypothèse : 4 séances au total (le minimum mentionné dans le [README](README.md)).
-> ⚠️ Point d'attention : l'énoncé prévoit que la version "tests only" soit rendue
-> **fin de séance 4** et que la version complète soit rendue **fin de la dernière
-> séance**. Si le TP compte réellement 4 séances, ces deux rendus tombent le même
-> jour, ce qui est très serré (il ne resterait quasiment plus de temps pour
-> implémenter après avoir fini le setup de tests). **À vérifier auprès de
-> l'enseignant** — si le TP compte en réalité plus de séances, il suffit de
-> répartir les tâches de la séance 4 ci-dessous sur les séances supplémentaires
-> (le contenu reste valable, seul le découpage temporel change).
+> Le rendu de la séance 4 ne comprend **aucune implémentation** : la logique du
+> composant reste absente et il est normal que les tests soient en erreur.
+> L'implémentation commence après ce rendu et se termine à la dernière séance.
 
 ## Vue d'ensemble des rendus
 
@@ -118,21 +112,27 @@ propre sur le code existant.**
 
 ---
 
-## Séance 4 — Finalisation du setup de tests puis implémentation complète
+## Séance 4 — Finalisation et rendu du setup de tests
 
-**Attention : séance chargée si c'est bien la dernière (cf. remarque en tête de
-document). Prioriser dans l'ordre ci-dessous, et être prêt à couper large sur
-l'algorithme de triangulation (une version simple mais correcte plutôt
-qu'une Delaunay optimisée) si le temps manque.**
-
-### Bloc A — Finaliser et livrer le setup de tests (à faire en tout premier)
+**Objectif : rendre le plan mis en application, sans implémenter la logique du
+composant.**
 
 - [ ] Revue rapide de `PLAN.md` vs. tests écrits : combler les trous éventuels.
-- [ ] S'assurer que tous les tests échouent proprement (pas d'erreurs de config,
+- [ ] S'assurer que les tests échouent proprement (pas d'erreurs de config,
       juste des échecs liés à l'absence d'implémentation).
 - [ ] Commit/tag de cette version "tests only" → **rendu intermédiaire**.
 
-### Bloc B — Implémentation
+**Livrable fin de séance 4 : le projet avec tout son setup de test, sans
+implémentation.**
+
+---
+
+## Après la séance 4 — Implémentation complète, jusqu'à la dernière séance
+
+Si le temps manque, préférer une version simple mais correcte de l'algorithme de
+triangulation plutôt qu'une version optimisée.
+
+### Bloc A — Implémentation
 
 - [ ] Implémenter le codec binaire (encode/decode `PointSet`, `Triangles`) jusqu'à
       faire passer les tests correspondants.
@@ -146,21 +146,20 @@ qu'une Delaunay optimisée) si le temps manque.**
 - [ ] Faire passer `make test` en entier (ajuster les tests si la réalité de
       l'implémentation le justifie — c'est prévu et attendu par l'énoncé).
 
-### Bloc C — Qualité & documentation
+### Bloc B — Qualité & documentation
 
 - [ ] `make lint` → 0 erreur `ruff`.
 - [ ] `make coverage` → vérifier que l'ensemble du code est couvert, repérer et
       combler les trous non pertinents (pas juste faire du chiffre).
 - [ ] `make doc` → vérifier que la documentation générée est cohérente et lisible.
 
-### Bloc D — Rétrospective
+### Bloc C — Rétrospective
 
 - [ ] Rédiger `RETEX.md` : ce qui a bien/mal fonctionné, ce qui serait fait
       différemment, pertinence du plan initial (`PLAN.md`) a posteriori, écarts
       entre les tests prévus et les tests finalement utiles.
 
-**Livrable fin de séance 4 (= dernière séance dans cette hypothèse) :
-implémentation complète + `RETEX.md`.**
+**Livrable fin de dernière séance : implémentation complète + `RETEX.md`.**
 
 ---
 

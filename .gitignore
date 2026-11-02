@@ -13,3 +13,4 @@ docs/
 
 # Fichiers système macOS
 .DS_Store
+graphify-out/

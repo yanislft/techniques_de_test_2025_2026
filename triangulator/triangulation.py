@@ -21,9 +21,9 @@ class TriangulationError(ValueError):
 def triangulate(points: Sequence[Point]) -> list[Triangle]:
     """Triangule l'ensemble de points donné.
 
-    Le résultat est une triangulation valide quelconque (pas nécessairement
-    de Delaunay) : les triangles sont non dégénérés, ne se chevauchent pas,
-    couvrent exactement l'enveloppe convexe et utilisent tous les points.
+    Le résultat est une triangulation valide quelconque : les triangles sont
+    non dégénérés, ne se chevauchent pas, couvrent exactement l'enveloppe
+    convexe et utilisent tous les points.
 
     Args:
         points: Les points à trianguler. Ils ne sont pas modifiés et peuvent

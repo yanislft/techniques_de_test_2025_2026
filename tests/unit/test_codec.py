@@ -254,6 +254,12 @@ def test_decode_triangles_rejects_truncated_data(removed):
         decode_triangles(SQUARE_TRIANGLES_BYTES[:-removed])
 
 
+def test_decode_triangles_rejects_data_truncated_in_vertices():
+    """Une coupure au milieu d'un sommet est refusée."""
+    with pytest.raises(CodecError):
+        decode_triangles(point_set_bytes(SQUARE)[:-1])
+
+
 def test_decode_triangles_rejects_missing_triangle_part():
     """Un `PointSet` seul n'est pas une structure `Triangles` valide."""
     with pytest.raises(CodecError):
