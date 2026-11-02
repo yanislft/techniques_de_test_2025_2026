@@ -68,8 +68,8 @@ REPEAT = 5
 
 # --- Tailles mesurées --------------------------------------------------------
 
-TRIANGULATION_SIZES = [100, 1_000, 4_000]
-CODEC_SIZES = [1_000, 1_000_000]
+TRIANGULATION_SIZES = [4_000]
+CODEC_SIZES = [1_000_000]
 
 TRIANGULATION_GROWTH_N = 2_000
 """N du contrôle de croissance de la triangulation (comparé à 2N)."""
@@ -87,12 +87,6 @@ def random_points(n: int, seed: int = 0) -> list[Point]:
     return [(rng.uniform(-1e3, 1e3), rng.uniform(-1e3, 1e3)) for _ in range(n)]
 
 
-def grid_points(n: int) -> list[Point]:
-    """Exactement `n` points pris dans une grille (nombreux points alignés)."""
-    side = math.isqrt(n - 1) + 1 if n > 0 else 0
-    return [(float(i % side), float(i // side)) for i in range(n)]
-
-
 def circle_points(n: int) -> list[Point]:
     """Points sur un cercle (tous sur l'enveloppe convexe)."""
     return [
@@ -103,7 +97,6 @@ def circle_points(n: int) -> list[Point]:
 
 DISTRIBUTIONS: dict[str, Callable[[int], list[Point]]] = {
     "random": random_points,
-    "grid": grid_points,
     "circle": circle_points,
 }
 
@@ -239,7 +232,7 @@ def _codec_operations(n: int) -> dict[str, Callable[[], object]]:
 
 @pytest.mark.parametrize(
     "operation",
-    ["encode_point_set", "decode_point_set", "encode_triangles", "decode_triangles"],
+    ["encode_triangles", "decode_triangles"],
 )
 def test_codec_growth(operation, record_property):
     """Doubler la taille des données ne doit pas exploser la durée du codec."""

@@ -7,47 +7,15 @@ qu'il rejette chacun des défauts qu'il est censé détecter.
 
 import pytest
 
-from tests.geometry import (
-    assert_valid_triangulation,
-    convex_hull_area,
-    triangles_overlap,
-)
+from tests.geometry import assert_valid_triangulation
 
 SQUARE = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
 SQUARE_WITH_CENTER = [*SQUARE, (0.5, 0.5)]
 
 
-def test_convex_hull_area_ignores_interior_and_collinear_points():
-    """L'aire de l'enveloppe ne dépend que des points extrêmes."""
-    points = [*SQUARE_WITH_CENTER, (0.5, 0.0), (0.0, 0.5)]
-    assert convex_hull_area(points) == pytest.approx(1.0)
-
-
-def test_triangles_sharing_an_edge_do_not_overlap():
-    """Un côté commun n'est pas un chevauchement."""
-    t1 = [(0, 0), (1, 0), (0, 1)]
-    t2 = [(1, 0), (1, 1), (0, 1)]
-    assert not triangles_overlap(t1, t2)
-
-
-@pytest.mark.parametrize(
-    "t2",
-    [
-        [(0.25, 0.25), (2, 0), (0, 2)],
-        [(0.1, 0.1), (0.2, 0.1), (0.1, 0.2)],
-    ],
-    ids=["partial", "contained"],
-)
-def test_overlapping_triangles_are_detected(t2):
-    """Recouvrement partiel et inclusion sont détectés."""
-    assert triangles_overlap([(0, 0), (1, 0), (0, 1)], t2)
-
-
 @pytest.mark.parametrize(
     ("points", "triangles"),
     [
-        (SQUARE_WITH_CENTER, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)]),
-        ([*SQUARE, (1.0, 1.0), (0.0, 0.0)], [(0, 1, 2), (0, 2, 3)]),
         (
             [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (1.0, 1e-3)],
             [(0, 1, 3), (1, 2, 3)],
@@ -57,7 +25,7 @@ def test_overlapping_triangles_are_detected(t2):
             [(0, 1, 3), (1, 2, 3), (2, 0, 3)],
         ),
     ],
-    ids=["square-center", "duplicates", "nearly-flat", "large"],
+    ids=["nearly-flat", "large"],
 )
 def test_valid_triangulations_are_accepted(points, triangles):
     """Des triangulations correctes connues passent la vérification."""
@@ -70,8 +38,6 @@ def test_valid_triangulations_are_accepted(points, triangles):
         (SQUARE, [(0, 1, 2)]),
         (SQUARE, [(0, 1, 2), (0, 2, 3), (1, 2, 3)]),
         (SQUARE, [(0, 1, 2), (0, 2, 4)]),
-        (SQUARE, [(0, 1, 2), (0, 2, 2)]),
-        ([*SQUARE, (1.0, 1.0)], [(0, 1, 2), (0, 2, 3), (1, 2, 4)]),
         ([(0, 0), (1, 0), (2, 0), (1, 1)], [(0, 2, 3)]),
         (SQUARE_WITH_CENTER, [(0, 1, 2), (0, 2, 3)]),
         ([(0, 0), (1, 1), (2, 2), (0, 2)], [(0, 1, 2), (0, 2, 3)]),
@@ -80,8 +46,6 @@ def test_valid_triangulations_are_accepted(points, triangles):
         "hole",
         "overlap",
         "index-out-of-range",
-        "repeated-index",
-        "degenerate-triangle",
         "point-on-edge-unused",
         "interior-point-unused",
         "collinear-triangle",

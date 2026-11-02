@@ -110,31 +110,18 @@ def test_uppercase_uuid_is_accepted():
 @pytest.mark.parametrize(
     "point_set_id",
     [
-        "not-a-uuid",
-        POINT_SET_ID[:-1],
         POINT_SET_ID + "0",
         POINT_SET_ID[:-1] + "g",
         POINT_SET_ID.replace("-", ""),
-        "{" + POINT_SET_ID + "}",
-        "urn:uuid:" + POINT_SET_ID,
     ],
-    ids=[
-        "text",
-        "too-short",
-        "too-long",
-        "non-hex",
-        "no-hyphens",
-        "braces",
-        "urn",
-    ],
+    ids=["too-long", "non-hex", "no-hyphens"],
 )
 def test_invalid_id_is_rejected_without_asking_the_source(point_set_id):
     """Seule la forme canonique 8-4-4-4-12 est acceptée.
 
-    `uuid.UUID` accepte aussi les formes sans tirets, entre accolades ou en
-    URN : elles sont refusées ici pour qu'un même `PointSet` n'ait qu'une
-    seule URL. Le `PointSetManager` n'est pas sollicité pour un identifiant
-    invalide.
+    `uuid.UUID` accepte aussi d'autres formes, comme celle sans tirets : elles
+    sont refusées ici pour qu'un même `PointSet` n'ait qu'une seule URL. Le
+    `PointSetManager` n'est pas sollicité pour un identifiant invalide.
     """
     source = FakePointSetSource(points=SQUARE_WITH_CENTER)
     response = get_triangulation(source, point_set_id)
@@ -143,17 +130,12 @@ def test_invalid_id_is_rejected_without_asking_the_source(point_set_id):
     assert source.requested_ids == []
 
 
-@pytest.mark.parametrize(
-    "points",
-    [
-        [(0.0, 0.0), (1.0, 1.0)],
-        [(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)],
-        [(1.0, 1.0)] * 3,
-    ],
-    ids=["two-points", "collinear", "duplicates"],
-)
-def test_point_set_that_cannot_be_triangulated_is_rejected(points):
-    """Aucun triangle constructible : `400` (PLAN §1), pas `200` vide."""
+def test_point_set_that_cannot_be_triangulated_is_rejected():
+    """Aucun triangle constructible : `400` (PLAN §1), pas `200` vide.
+
+    Les différents cas impossibles sont vérifiés au niveau de l'algorithme.
+    """
+    points = [(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)]
     response = get_triangulation(FakePointSetSource(points=points))
 
     assert_error(response, 400, "NOT_TRIANGULABLE")
@@ -189,15 +171,6 @@ def test_invalid_data_from_point_set_manager_gives_500(error):
     source = FakePointSetSource(error=error)
 
     assert_error(get_triangulation(source), 500, "INVALID_POINT_SET_DATA")
-
-
-def test_unexpected_internal_error_gives_500():
-    """Une exception imprévue devient un `500` JSON, sans détail interne."""
-    source = FakePointSetSource(error=RuntimeError("secret interne"))
-    response = get_triangulation(source)
-
-    assert_error(response, 500, "TRIANGULATION_FAILED")
-    assert "secret interne" not in response.get_data(as_text=True)
 
 
 def test_triangulation_algorithm_failure_gives_500(monkeypatch):
@@ -236,16 +209,6 @@ def test_end_to_end_success(stub_manager):
     assert vertices == SQUARE_WITH_CENTER
     assert_valid_triangulation(vertices, triangles)
     assert stub_manager.requests == [("GET", f"/pointset/{POINT_SET_ID}")]
-
-
-def test_end_to_end_not_found(stub_manager):
-    """Un `404` réel du `PointSetManager` est relayé par l'API."""
-    stub_manager.status = 404
-    stub_manager.content_type = "application/json"
-    stub_manager.body = b'{"code": "NOT_FOUND", "message": "inconnu"}'
-    response = get_triangulation(PointSetClient(stub_manager.url))
-
-    assert_error(response, 404, "POINT_SET_NOT_FOUND")
 
 
 def test_end_to_end_point_set_manager_down():

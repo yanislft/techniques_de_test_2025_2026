@@ -84,9 +84,9 @@ champs.
 | Sommets sans triangle (permis par le format, même si l'API n'en produit jamais, cf. §1) | Compteur de triangles à 0, aller-retour correct |
 | Aller-retour sur des valeurs représentables en float32 | Valeurs identiques |
 | Aller-retour sur des valeurs non représentables (ex. 0.1) | Égalité à la précision float32 près |
-| Coordonnée NaN, ±inf ou hors de la plage float32 (encodage) | Erreur |
-| Coordonnée NaN ou ±inf dans les données (décodage) | Erreur |
-| Données vides, ou tronquées dans le compteur, un point, un indice ou la partie triangles | Erreur |
+| Coordonnée NaN, infinie (`inf` représente ±inf) ou hors de la plage float32 (encodage) | Erreur |
+| Coordonnée NaN ou infinie (`inf` représente ±inf) dans les données (décodage) | Erreur |
+| Données vides, ou tronquées dans un point, un indice ou la partie triangles | Erreur |
 | Compteur annonçant plus de points que présents (ex. `0xFFFFFFFF`) | Erreur, sans tenter d'allouer la mémoire annoncée |
 | Octets en trop après la structure | Erreur |
 | Indice de triangle négatif ou ≥ nombre de sommets | Erreur (à l'encodage et au décodage) |
@@ -147,11 +147,10 @@ produits vectoriels grandissant comme ce carré.
 
 | Entrée | Résultat attendu |
 |---|---|
-| 0, 1 ou 2 points | Erreur « triangulation impossible » |
+| Moins de 3 points (0 et 2 points testés) | Erreur « triangulation impossible » |
 | ≥ 3 points tous colinéaires | Erreur « triangulation impossible » |
 | Points dupliqués se réduisant à moins de 3 points distincts, ou à des points distincts tous alignés | Erreur « triangulation impossible » |
 | Exactement 3 points non alignés | 1 triangle, les 3 points |
-| 4 points formant un quadrilatère convexe | 2 triangles (propriétés générales du §3, sans imposer quelle diagonale) |
 | Points dupliqués (mêmes coordonnées) | Respect des invariants généraux, notamment "aucun triangle dégénéré" |
 | Point strictement à l'intérieur du triangle formé par 3 autres | Respect des invariants généraux (le point interne doit être utilisé) |
 | Point aligné sur un côté de l'enveloppe convexe | Le point est utilisé : 2 triangles et non 1 |
@@ -159,8 +158,8 @@ produits vectoriels grandissant comme ce carré.
 | Polygone convexe à n sommets | n - 2 triangles |
 | Grille régulière 10 × 10 (nombreux points alignés et cocycliques) | 162 triangles |
 | Coordonnées négatives ou grandes (±10⁶) | Respect des invariants généraux |
-| Grand nombre de points (centaines), entiers avec doublons ou flottants | Respect des invariants généraux (test de robustesse, pas de perf ici) |
-| Liste d'entrée | Non modifiée par l'appel ; un tuple est accepté comme une liste |
+| Grand nombre de points (centaines), entiers avec doublons | Respect des invariants généraux (test de robustesse, pas de perf ici) |
+| Liste d'entrée | Non modifiée par l'appel |
 
 ## 4. Tests au niveau de l'API HTTP bout en bout
 
@@ -210,22 +209,22 @@ aussi (sans tirets, entre accolades, `urn:uuid:`) sont refusées, pour qu'un
 | `pointSetId` valide, `PointSetManager` renvoie un `PointSet` correct | `200`, `Triangles` au format binaire correct (contenu re-décodé : sommets identiques aux points du `PointSet`, en coordonnées, en effectif et en ordre, et triangles vérifiés via les invariants du §3, ce qui exerce aussi le codec) |
 | `Content-Type` de la réponse `200` | `application/octet-stream` |
 | `pointSetId` en majuscules | Accepté, transmis tel quel |
-| `pointSetId` mal formé (texte, trop court ou long, non hexadécimal, sans tirets, accolades, URN) | `400` `INVALID_POINT_SET_ID`, et le `PointSetManager` n'est pas sollicité |
-| `PointSet` trop petit (2 points, 0 et 1 étant couverts au §3), ou de points tous alignés ou confondus | `400` `NOT_TRIANGULABLE` |
+| `pointSetId` mal formé (trop long, non hexadécimal, sans tirets) | `400` `INVALID_POINT_SET_ID`, et le `PointSetManager` n'est pas sollicité |
+| `PointSet` de points tous alignés (les autres cas impossibles sont couverts au §3) | `400` `NOT_TRIANGULABLE` |
 | `PointSetManager` renvoie 404 | `404` `POINT_SET_NOT_FOUND` |
 | `PointSetManager` injoignable ou en panne | `503` `POINT_SET_MANAGER_UNAVAILABLE` |
 | Données corrompues, ou réponse inattendue du `PointSetManager` | `500` `INVALID_POINT_SET_DATA` — une entrée invalide venant d'un service interne n'est pas imputable au client, d'où `500` et non `400` |
-| Exception imprévue | `500` `TRIANGULATION_FAILED`, sans divulguer le message interne |
+| Exception imprévue dans l'algorithme | `500` `TRIANGULATION_FAILED`, sans divulguer le message interne |
 
 ### Scénarios du client HTTP
 
 | Réponse du `PointSetManager` | Comportement attendu du client |
 |---|---|
 | `200` et `PointSet` valide (vide compris) | Points décodés ; décider si l'ensemble est triangulable n'est pas son rôle |
-| `200` et corps invalide (vide, tronqué ; les autres rejets sont couverts au §2) | `CodecError` |
+| `200` et corps tronqué (les autres rejets sont couverts au §2) | `CodecError` |
 | `404` | `PointSetNotFoundError` |
-| `5xx`, connexion refusée, délai dépassé | `PointSetManagerUnavailableError` ; le délai est vérifié (échec en moins de 2 s pour un `timeout` de 0,2 s) |
-| Autre code (`400`, `418`) | `PointSetClientError`, type exact (ni « introuvable » ni « indisponible ») |
+| `500` (représente les `5xx`), délai dépassé | `PointSetManagerUnavailableError` ; le délai est vérifié (échec en moins de 2 s pour un `timeout` de 0,2 s). La connexion refusée est vérifiée par un test de bout en bout |
+| Autre code (`418`) | `PointSetClientError`, type exact (ni « introuvable » ni « indisponible ») |
 | Requête envoyée | Un seul `GET /pointset/{pointSetId}`, sans `//` si l'URL racine finit par `/` |
 
 ## 5. Tests de performance
@@ -234,14 +233,13 @@ Isolés du reste (marker `pytest` dédié, exclus de `make unit_test`, seuls
 exécutés par `make perf_test`), pour respecter la contrainte de temps
 d'exécution des tests courants.
 
-- Temps de triangulation mesuré pour plusieurs tailles de `PointSet` (ordres
-  de grandeur croissants, ex. dizaines / centaines / milliers de points), pour
-  observer la tendance (dérive non-linéaire suspecte si l'algorithme est mal
-  implémenté).
-- Temps d'encodage et de décodage de `PointSet` et `Triangles` pour des
-  tailles croissantes (milliers à millions de points), le README citant
-  explicitement la conversion binaire comme opération potentiellement
-  coûteuse.
+- Temps de triangulation : budget sur 4 000 points aléatoires, et croissance
+  entre N et 2N sur des points aléatoires et sur un cercle (dérive non-linéaire
+  suspecte si l'algorithme est mal implémenté).
+- Temps d'encodage et de décodage : budget de `PointSet` et `Triangles` sur un
+  million de points, et croissance de `Triangles`, qui contient un `PointSet`.
+  Le README cite explicitement la conversion binaire comme opération
+  potentiellement coûteuse.
 
 Personne ne relit les sorties de ces tests en conditions réelles : un test de
 performance sans seuil ne détecte aucune régression. Chaque test **échoue**

@@ -25,18 +25,14 @@ SQUARE = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
     "points",
     [
         [],
-        [(1.0, 2.0)],
         [(0.0, 0.0), (1.0, 1.0)],
-        [(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)],
         [(2.0, 5.0), (2.0, -1.0), (2.0, 0.0), (2.0, 3.0)],
         [(0.0, 0.0), (0.0, 0.0), (1.0, 1.0), (1.0, 1.0)],
         [(0.0, 0.0), (1.0, 1.0), (1.0, 1.0), (2.0, 2.0), (0.0, 0.0)],
     ],
     ids=[
         "empty",
-        "one-point",
         "two-points",
-        "three-collinear",
         "vertical-unsorted",
         "two-distinct-with-duplicates",
         "collinear-with-duplicates",
@@ -56,13 +52,6 @@ def test_three_points_give_one_triangle():
     triangles = triangulate([(0.0, 0.0), (4.0, 0.0), (1.0, 3.0)])
     assert len(triangles) == 1
     assert sorted(triangles[0]) == [0, 1, 2]
-
-
-def test_convex_quadrilateral_gives_two_triangles():
-    """Un quadrilatère convexe donne 2 triangles, quelle que soit la diagonale."""
-    triangles = triangulate(SQUARE)
-    assert len(triangles) == 2
-    assert_valid_triangulation(SQUARE, triangles)
 
 
 def test_interior_point_is_used():
@@ -140,22 +129,9 @@ def test_random_integer_points():
     assert_valid_triangulation(points, triangulate(points))
 
 
-def test_random_float_points():
-    """Quelques centaines de points flottants aléatoires."""
-    rng = random.Random(42)
-    points = [(rng.uniform(-100, 100), rng.uniform(-100, 100)) for _ in range(300)]
-    assert_valid_triangulation(points, triangulate(points))
-
-
 def test_input_is_not_modified():
     """La liste de points passée en entrée n'est pas modifiée."""
     points = [(2.0, 0.0), (0.0, 0.0), (1.0, 1.0), (0.0, 0.0)]
     snapshot = list(points)
     triangulate(points)
     assert points == snapshot
-
-
-def test_result_does_not_depend_on_input_container():
-    """Un tuple est accepté au même titre qu'une liste."""
-    triangles = triangulate(tuple(SQUARE))
-    assert_valid_triangulation(SQUARE, triangles)

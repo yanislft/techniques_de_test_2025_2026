@@ -117,10 +117,10 @@ propre sur le code existant.**
 **Objectif : rendre le plan mis en application, sans implémenter la logique du
 composant.**
 
-- [ ] Revue rapide de `PLAN.md` vs. tests écrits : combler les trous éventuels.
-- [ ] S'assurer que les tests échouent proprement (pas d'erreurs de config,
+- [x] Revue rapide de `PLAN.md` vs. tests écrits : combler les trous éventuels.
+- [x] S'assurer que les tests échouent proprement (pas d'erreurs de config,
       juste des échecs liés à l'absence d'implémentation).
-- [ ] Commit/tag de cette version "tests only" → **rendu intermédiaire**.
+- [x] Commit/tag de cette version "tests only" → **rendu intermédiaire**.
 
 **Livrable fin de séance 4 : le projet avec tout son setup de test, sans
 implémentation.**

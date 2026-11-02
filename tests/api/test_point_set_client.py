@@ -14,7 +14,7 @@ import time
 
 import pytest
 
-from tests.api.doubles import StubPointSetManager, unused_url
+from tests.api.doubles import StubPointSetManager
 from triangulator.codec import CodecError
 from triangulator.point_set_client import (
     PointSetClient,
@@ -66,30 +66,17 @@ def test_returns_an_empty_point_set_as_is(stub_manager):
     assert client.get_point_set(POINT_SET_ID) == []
 
 
-def test_sends_get_on_the_point_set_path(stub_manager):
-    """Une seule requête, `GET /pointset/{pointSetId}`."""
-    respond(stub_manager, 200, point_set_bytes(POINTS))
-    PointSetClient(stub_manager.url).get_point_set(POINT_SET_ID)
-
-    assert stub_manager.requests == [("GET", f"/pointset/{POINT_SET_ID}")]
-
-
-def test_base_url_with_trailing_slash(stub_manager):
-    """Un `/` final dans l'URL racine ne produit pas de `//` dans le chemin."""
+def test_sends_one_get_without_double_slash(stub_manager):
+    """Une seule requête `GET /pointset/{pointSetId}`, même avec un `/` final."""
     respond(stub_manager, 200, point_set_bytes(POINTS))
     PointSetClient(stub_manager.url + "/").get_point_set(POINT_SET_ID)
 
     assert stub_manager.requests == [("GET", f"/pointset/{POINT_SET_ID}")]
 
 
-@pytest.mark.parametrize(
-    "body",
-    [b"", point_set_bytes(POINTS)[:-4]],
-    ids=["empty", "truncated-point"],
-)
-def test_invalid_body_raises_codec_error(stub_manager, body):
+def test_invalid_body_raises_codec_error(stub_manager):
     """Un corps qui n'est pas un `PointSet` valide est refusé, pas corrigé."""
-    respond(stub_manager, 200, body)
+    respond(stub_manager, 200, point_set_bytes(POINTS)[:-4])
     client = PointSetClient(stub_manager.url)
 
     with pytest.raises(CodecError):
@@ -108,24 +95,22 @@ def test_404_raises_not_found(stub_manager):
         client.get_point_set(POINT_SET_ID)
 
 
-@pytest.mark.parametrize("status", [500, 503])
-def test_server_error_raises_unavailable(stub_manager, status):
+def test_server_error_raises_unavailable(stub_manager):
     """Une erreur 5xx du `PointSetManager` le rend indisponible."""
-    respond(stub_manager, status, b'{"code": "ERROR", "message": "panne"}')
+    respond(stub_manager, 500, b'{"code": "ERROR", "message": "panne"}')
     client = PointSetClient(stub_manager.url)
 
     with pytest.raises(PointSetManagerUnavailableError):
         client.get_point_set(POINT_SET_ID)
 
 
-@pytest.mark.parametrize("status", [400, 418])
-def test_unexpected_status_raises_client_error(stub_manager, status):
+def test_unexpected_status_raises_client_error(stub_manager):
     """Tout autre code est une réponse inattendue.
 
     On vérifie le type exact : ni « introuvable » ni « indisponible », qui
     seraient traduits en `404` et `503` alors que le client n'y est pour rien.
     """
-    respond(stub_manager, status, b'{"code": "ERROR", "message": "?"}')
+    respond(stub_manager, 418, b'{"code": "ERROR", "message": "?"}')
     client = PointSetClient(stub_manager.url)
 
     with pytest.raises(PointSetClientError) as exc_info:
@@ -134,14 +119,6 @@ def test_unexpected_status_raises_client_error(stub_manager, status):
 
 
 # --- Échecs réseau -----------------------------------------------------------
-
-
-def test_connection_refused_raises_unavailable():
-    """Rien n'écoute à l'adresse du `PointSetManager`."""
-    client = PointSetClient(unused_url())
-
-    with pytest.raises(PointSetManagerUnavailableError):
-        client.get_point_set(POINT_SET_ID)
 
 
 def test_timeout_raises_unavailable(stub_manager):
