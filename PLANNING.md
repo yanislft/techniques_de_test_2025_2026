@@ -156,7 +156,7 @@ impossibles (moins de 3 points distincts, ou tous alignés →
 | 2 | Triangulation : doublons, cas impossibles, balayage | ~1 h 45 | `tests/unit/test_triangulation.py` (via l'oracle) |
 | | Marge | ~15 min | |
 
-- [ ] Étape 1 — codec binaire.
+- [x] Étape 1 — codec binaire.
 - [ ] Étape 2 — algorithme de triangulation.
 
 **Fin de séance 5 : logique pure terminée, tests unitaires du codec et de

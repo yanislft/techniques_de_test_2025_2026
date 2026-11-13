@@ -98,6 +98,24 @@
   (intervalle de scrutation par défaut de `serve_forever`), soit 8,6 s pour
   18 tests. Réduit à 0,05 s.
 
+### Implémentation du codec (séance 5, étape 1)
+
+- **Tests verts du premier coup**, 100 % de couverture des branches, sans
+  ajuster aucun test : les octets de référence écrits en dur ont joué leur
+  rôle de spécification.
+- **`struct` n'est pas un filet complet.** Il refuse une valeur hors de la
+  plage float32 (`OverflowError`) mais encode NaN et l'infini sans broncher.
+  Le test « NaN/inf refusés » a donc imposé une vérification explicite :
+  sans lui, ces valeurs seraient passées silencieusement.
+- **Longueur vérifiée avant le décodage.** Le compteur annoncé est comparé
+  à la taille réelle des données avant tout `unpack`, ce qui règle d'un
+  coup les cas tronqué, compteur énorme et octets en trop. Le test ne peut
+  toujours pas prouver l'absence d'allocation géante (voir limites), mais
+  le code n'en fait aucune par construction.
+- **Perf du codec.** Les contrôles de croissance passent ; les budgets
+  attendent le calibrage (étape 5), ~0,07 s à 0,43 s pour un million de
+  points.
+
 ### Limites constatées (à surveiller)
 
 - La couverture actuelle de 100 % est triviale : chaque fonction se réduit à
