@@ -2,7 +2,8 @@
 
 > Le rendu de la séance 4 ne comprend **aucune implémentation** : la logique du
 > composant reste absente et il est normal que les tests soient en erreur.
-> L'implémentation commence après ce rendu et se termine à la dernière séance.
+> L'implémentation commence après ce rendu et tient en deux séances de 3 h
+> (séances 5 et 6, la dernière).
 
 ## Vue d'ensemble des rendus
 
@@ -10,8 +11,8 @@
 |---|---|---|
 | `PLAN.md` | Plan de tests (quoi tester, pourquoi, comment) | Fin séance 1 |
 | Squelette + tests | Setup de test complet, implémentation absente (tests en échec attendu) | Fin séance 4 |
-| Version finale | Implémentation complète, tests verts, lint clean, doc générée | Fin dernière séance |
-| `RETEX.md` | Retour d'expérience | Fin dernière séance |
+| Version finale | Implémentation complète, tests verts, lint clean, doc générée | Fin séance 6 (dernière) |
+| `RETEX.md` | Retour d'expérience | Fin séance 6 (dernière) |
 
 ---
 
@@ -127,39 +128,75 @@ implémentation.**
 
 ---
 
-## Après la séance 4 — Implémentation complète, jusqu'à la dernière séance
+## Séances 5 et 6 — Implémentation complète (2 × 3 h)
 
-Si le temps manque, préférer une version simple mais correcte de l'algorithme de
-triangulation plutôt qu'une version optimisée.
+Une étape = un commit. Chaque étape se termine quand ses tests passent, sans
+régression sur les étapes précédentes.
 
-### Bloc A — Implémentation
+### Choix de l'algorithme imposé par les tests de perf
 
-- [ ] Implémenter le codec binaire (encode/decode `PointSet`, `Triangles`) jusqu'à
-      faire passer les tests correspondants.
-- [ ] Implémenter l'algorithme de triangulation jusqu'à faire passer les tests
-      correspondants (ex. triangulation incrémentale simple ; viser une
-      implémentation correcte et testée plutôt qu'optimale).
-- [ ] Implémenter le client HTTP vers le `PointSetManager` (gestion des erreurs
-      réseau → 503, 404 relayé, etc.).
-- [ ] Implémenter les routes Flask et le mapping vers les codes d'erreur HTTP
-      attendus par `triangulator.yml`.
-- [ ] Faire passer `make test` en entier (ajuster les tests si la réalité de
-      l'implémentation le justifie — c'est prévu et attendu par l'énoncé).
+Les tests de perf bornent le rapport t(2N) / t(N) à 3 (`GROWTH_MAX`) : une
+complexité en O(N log N) passe, une complexité en O(N²) échoue. La
+triangulation incrémentale naïve envisagée au départ (O(N²)) est donc
+écartée au profit d'un **balayage** :
 
-### Bloc B — Qualité & documentation
+1. trier les points par x puis par y (O(N log N)) ;
+2. les ajouter un par un en reliant chaque nouveau point aux arêtes de
+   l'enveloppe convexe courante qu'il « voit » (coût amorti linéaire).
 
-- [ ] `make lint` → 0 erreur `ruff`.
-- [ ] `make coverage` → vérifier que l'ensemble du code est couvert, repérer et
-      combler les trous non pertinents (pas juste faire du chiffre).
-- [ ] `make doc` → vérifier que la documentation générée est cohérente et lisible.
+Avant le balayage : élimination des doublons et détection des cas
+impossibles (moins de 3 points distincts, ou tous alignés →
+`TriangulationError`).
 
-### Bloc C — Rétrospective
+### Séance 5 — La logique pure (3 h)
 
-- [ ] Rédiger `RETEX.md` : ce qui a bien/mal fonctionné, ce qui serait fait
-      différemment, pertinence du plan initial (`PLAN.md`) a posteriori, écarts
-      entre les tests prévus et les tests finalement utiles.
+| # | Étape | Temps | Tests visés |
+|---|---|---|---|
+| 1 | Codec : encode/decode `PointSet` et `Triangles`, little-endian, décodage strict | ~1 h | `tests/unit/test_codec.py` |
+| 2 | Triangulation : doublons, cas impossibles, balayage | ~1 h 45 | `tests/unit/test_triangulation.py` (via l'oracle) |
+| | Marge | ~15 min | |
 
-**Livrable fin de dernière séance : implémentation complète + `RETEX.md`.**
+- [ ] Étape 1 — codec binaire.
+- [ ] Étape 2 — algorithme de triangulation.
+
+**Fin de séance 5 : logique pure terminée, tests unitaires du codec et de
+l'algorithme verts.**
+
+### Séance 6 — Intégration, qualité et rendu (3 h)
+
+| # | Étape | Temps | Tests visés |
+|---|---|---|---|
+| 3 | Client HTTP (`urllib`) : 404, 5xx, délai dépassé, autres codes | ~40 min | `tests/api/test_point_set_client.py` |
+| 4 | Route Flask : validation de l'UUID, traduction des exceptions en statut + `code` JSON | ~40 min | `tests/api/test_api.py` (dont bout en bout) |
+| 5 | Calibrage des perfs (`REFERENCE_S`), `make test` entièrement vert | ~20 min | `tests/perf/test_perf.py` |
+| 6 | Qualité : `make lint`, couverture réelle (seuils par module), `make doc` | ~20 min | `make coverage` |
+| 7 | `RETEX.md` final, rédigé à partir des notes en cours | ~1 h | |
+
+- [ ] Étape 3 — client HTTP du `PointSetManager`.
+- [ ] Étape 4 — route Flask et gestion des erreurs.
+- [ ] Étape 5 — calibrage des tests de performance.
+- [ ] Étape 6 — lint, couverture, documentation.
+- [ ] Étape 7 — RETEX final : ce qui a bien/mal fonctionné, ce qui serait
+      fait différemment, pertinence de `PLAN.md` a posteriori, écarts entre
+      tests prévus et tests utiles (dont le passage de 142 à 81 tests lors
+      des ajustements avant le rendu intermédiaire).
+
+**Livrable fin de séance 6 : implémentation complète + `RETEX.md`.**
+
+### Règles pour tenir le temps
+
+- **RETEX au fil de l'eau** : après chaque étape, 2-3 lignes dans les notes
+  en cours de `RETEX.md`, pour que l'étape 7 soit une mise en forme et non
+  une rédaction from scratch.
+- **Si la triangulation déborde** sur la séance 6, la terminer en priorité ;
+  les étapes 3 et 4 sont courtes et peuvent se resserrer.
+- **Dernier recours si le balayage résiste** : une version O(N²) correcte,
+  avec `GROWTH_MAX` relevé et justifié dans `RETEX.md`. Un algorithme juste
+  avec un seuil assumé vaut mieux qu'un algorithme faux.
+- **Mettre à jour `PLAN.md` §1** une fois l'algorithme écrit (il n'y est
+  décrit que comme une « triangulation simple »).
+- Ajuster un test seulement si la réalité de l'implémentation le justifie,
+  et noter l'écart dans `RETEX.md`.
 
 ---
 
