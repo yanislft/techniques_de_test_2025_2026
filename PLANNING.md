@@ -157,7 +157,7 @@ impossibles (moins de 3 points distincts, ou tous alignés →
 | | Marge | ~15 min | |
 
 - [x] Étape 1 — codec binaire.
-- [ ] Étape 2 — algorithme de triangulation.
+- [x] Étape 2 — algorithme de triangulation.
 
 **Fin de séance 5 : logique pure terminée, tests unitaires du codec et de
 l'algorithme verts.**

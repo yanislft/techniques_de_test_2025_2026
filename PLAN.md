@@ -10,7 +10,11 @@ sujet.
 
 ### Algorithme de triangulation
 
-On vise une **triangulation simple**.
+On vise une **triangulation simple**. *(Précisé à l'implémentation : une
+triangulation par balayage en O(N log N) — points triés par x puis y, chaque
+nouveau point relié aux arêtes visibles de l'enveloppe courante. La
+complexité est imposée par le contrôle de croissance des tests de perf, §5,
+qui rejette O(N²).)*
 Conséquence directe sur les tests : pour un jeu de points donné, il n'existe
 pas un unique résultat correct (plusieurs triangulations valides sont
 possibles, par exemple selon la diagonale choisie dans un quadrilatère

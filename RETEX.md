@@ -116,6 +116,35 @@
   attendent le calibrage (étape 5), ~0,07 s à 0,43 s pour un million de
   points.
 
+### Implémentation de la triangulation (séance 5, étape 2)
+
+- **Le choix de l'algorithme est venu des tests.** Le planning initial
+  prévoyait une triangulation incrémentale naïve ; en relisant les tests de
+  perf avant de coder, on a vu que la limite t(2N)/t(N) ≤ 3 la rejetterait
+  (O(N²)). Le balayage retenu (tri puis ajout des points en reliant les
+  arêtes visibles de l'enveloppe) est en O(N log N) et à peine plus long à
+  écrire. Un seuil écrit avant le code a donc orienté la conception, ce qui
+  est le but du test-first.
+- **Tests verts sans ajustement**, 100 % de couverture des branches.
+  Croissance mesurée : ×2,11 (aléatoire) et ×2,05 (cercle), 3,6 ms pour
+  4 000 points.
+- **Les cas d'alignement ont guidé le code.** Les tests sur grille, sur
+  colonne verticale et sur point aligné avec un côté de l'enveloppe ont
+  imposé deux décisions : un éventail initial pour les premiers points
+  alignés, et un test de visibilité strict (`< 0`) qui garde sur
+  l'enveloppe les points alignés avec un côté, pour éviter les jonctions
+  en T.
+- **Mutants.** Trois versions buggées (visibilité `<=`, mauvaise détection
+  d'alignement, enveloppe initiale orientée à l'envers) sont détectées. Une
+  survit : garder la dernière occurrence d'un doublon au lieu de la
+  première. C'est un mutant **équivalent** (les deux donnent une
+  triangulation valide) ; le tester figerait un choix arbitraire, on ne le
+  fait pas.
+- **Vérifications hors suite.** L'oracle a aussi validé 400 flottants
+  aléatoires, un cercle de 200 points, 500 entiers avec doublons et des
+  configurations en colonnes, sans ajouter ces cas à la suite (ils ne
+  détecteraient aucun bug que les tests existants ne détectent déjà).
+
 ### Limites constatées (à surveiller)
 
 - La couverture actuelle de 100 % est triviale : chaque fonction se réduit à
@@ -137,3 +166,9 @@
   l'éliminer.
 - Le délai dépassé n'est testé que sur l'attente de la réponse, pas sur une
   réponse qui arriverait trop lentement en cours de lecture.
+- Le test d'orientation de la triangulation (produit vectoriel en
+  flottants) n'est pas exact : pour des points flottants presque alignés,
+  l'arrondi peut donner le mauvais signe et produire un triangle invalide.
+  Les entrées entières ou modérées des tests sont calculées exactement ;
+  des prédicats exacts (arithmétique rationnelle) régleraient le problème au
+  prix de la performance.
