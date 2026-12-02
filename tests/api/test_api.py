@@ -177,16 +177,13 @@ def test_triangulation_algorithm_failure_gives_500(monkeypatch):
     """Une panne de l'algorithme devient un `500` JSON, sans détail interne.
 
     La source fonctionne : seule la protection autour de l'algorithme est
-    vérifiée ici. `raising=False` car le squelette de `app` n'importe pas
-    encore `triangulate`.
+    vérifiée ici.
     """
 
     def failing_triangulate(points):
         raise RuntimeError("secret interne")
 
-    monkeypatch.setattr(
-        "triangulator.app.triangulate", failing_triangulate, raising=False
-    )
+    monkeypatch.setattr("triangulator.app.triangulate", failing_triangulate)
     response = get_triangulation(FakePointSetSource(points=SQUARE_WITH_CENTER))
 
     assert_error(response, 500, "TRIANGULATION_FAILED")

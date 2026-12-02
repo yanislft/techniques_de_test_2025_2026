@@ -166,6 +166,32 @@
   « introuvable », borne des `5xx` décalée, `timeout` ignoré, `5xx` et
   `418` inversés, corps non décodé) sont toutes détectées.
 
+### Implémentation de la route Flask (séance 6, étape 4)
+
+- **Tests verts du premier coup** (72/72 hors perf), y compris les deux
+  tests de bout en bout, qui valident l'assemblage avec le client de
+  l'étape 3. `make coverage` passe tous ses seuils, à 100 % partout.
+- **L'ordre des `except` compte.** `PointSetNotFoundError` et
+  `PointSetManagerUnavailableError` héritent de `PointSetClientError` :
+  attrapée en premier, celle-ci transformerait un `404` ou un `503` en
+  `500`. Le mutant correspondant fait échouer trois tests.
+- **Le `500` de panne est un filet explicite.** Le mode `testing` de Flask
+  fait remonter les exceptions non gérées : sans `except Exception` autour
+  de l'algorithme et de l'encodage, le test de panne ne recevrait pas de
+  réponse du tout. Le détail de l'exception va dans le journal, pas dans le
+  corps de la réponse, ce que le test vérifie avec un message « secret ».
+- **Un test ajusté, un seul.** `raising=False` dans le test de panne de
+  l'algorithme n'était là que parce que le squelette n'importait pas
+  `triangulate`. Retiré : si `app` cessait d'importer `triangulate` par son
+  nom, le test échouerait désormais sur la cause réelle et non sur un
+  statut `200`.
+- **Mutants.** Onze versions buggées sont détectées : `match` au lieu de
+  `fullmatch`, casse prise en compte, `uuid.UUID` permissif, ordre des
+  `except` inversé, `CodecError` oubliée, `NOT_TRIANGULABLE` en `500`,
+  message interne divulgué, filet d'exception absent, mauvais `mimetype`,
+  points dédoublonnés avant l'encodage, identifiant normalisé en
+  minuscules.
+
 ### Limites constatées (à surveiller)
 
 - La couverture actuelle de 100 % est triviale : chaque fonction se réduit à

@@ -173,7 +173,7 @@ l'algorithme verts.**
 | 7 | `RETEX.md` final, rédigé à partir des notes en cours | ~1 h | |
 
 - [x] Étape 3 — client HTTP du `PointSetManager`.
-- [ ] Étape 4 — route Flask et gestion des erreurs.
+- [x] Étape 4 — route Flask et gestion des erreurs.
 - [ ] Étape 5 — calibrage des tests de performance.
 - [ ] Étape 6 — lint, couverture, documentation.
 - [ ] Étape 7 — RETEX final : ce qui a bien/mal fonctionné, ce qui serait
