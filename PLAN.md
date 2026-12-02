@@ -231,6 +231,23 @@ aussi (sans tirets, entre accolades, `urn:uuid:`) sont refusées, pour qu'un
 | Autre code (`418`) | `PointSetClientError`, type exact (ni « introuvable » ni « indisponible ») |
 | Requête envoyée | Un seul `GET /pointset/{pointSetId}`, sans `//` si l'URL racine finit par `/` |
 
+### Lancement du serveur
+
+*(Ajouté à l'implémentation : le plan initial ne prévoyait aucun moyen de
+démarrer le service, que le sujet exige pourtant.)* `python -m triangulator`
+construit l'API sur un vrai client HTTP. Les tests remplacent `Flask.run`
+par un enregistreur, pour ne pas ouvrir de port.
+
+| Lancement | Résultat attendu |
+|---|---|
+| `--point-set-manager-url` et `--timeout` | Vrai `PointSetClient` configuré avec cette URL et ce délai |
+| Sans `--host` ni `--port` | Écoute sur `127.0.0.1:8000`, pour ne rien exposer par défaut |
+| `--host` et `--port` | Transmis à Flask |
+| URL seulement dans `POINT_SET_MANAGER_URL` | Utilisée |
+| Option et variable toutes deux présentes | L'option l'emporte |
+| Aucune URL | Arrêt avec un message citant la variable, rien n'est servi |
+| `python -m triangulator` | Passe par la même fonction `main` |
+
 ## 5. Tests de performance
 
 Isolés du reste (marker `pytest` dédié, exclus de `make unit_test`, seuls

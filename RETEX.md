@@ -192,6 +192,28 @@
   points dédoublonnés avant l'encodage, identifiant normalisé en
   minuscules.
 
+### Lancement du serveur (séance 6, ajout hors planning)
+
+- **Un oubli du plan.** Le sujet exige que le serveur puisse être lancé,
+  mais ni `PLAN.md` ni le planning ne le prévoyaient : tous les tests
+  passaient par `create_app`, et le service n'avait aucun moyen de
+  démarrer ni de connaître l'URL du `PointSetManager`. Le plan pensait aux
+  comportements, pas à la mise en service. Ajout de `python -m
+  triangulator` (et de `make run`), tests écrits avant le code.
+- **Tester sans ouvrir de port.** `Flask.run` est remplacé par un
+  enregistreur : les tests vérifient que l'application est construite sur
+  un vrai `PointSetClient` configuré et servie à la bonne adresse. Le
+  passage par `python -m` est couvert avec `runpy`, sans
+  `# pragma: no cover`.
+- **Refuser de démarrer sans URL.** Un serveur sans `PointSetManager`
+  répondrait `503` à tout : l'absence d'URL arrête le lancement avec un
+  message, ce qu'un test vérifie.
+- **Essai réel, hors suite.** Un vrai processus `python -m triangulator`
+  branché sur le serveur local de test a répondu `200` (5 sommets,
+  4 triangles), `400`, `404`, puis `503` avec un `PointSetManager` absent.
+  Six mutants du lancement (adresse, variable ignorée ou prioritaire, URL
+  absente tolérée, `timeout` ou port ignorés) sont détectés.
+
 ### Limites constatées (à surveiller)
 
 - La couverture actuelle de 100 % est triviale : chaque fonction se réduit à

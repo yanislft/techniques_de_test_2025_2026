@@ -8,11 +8,16 @@ COVERAGE_MIN = \
 	triangulator/app.py:90 \
 	triangulator/point_set_client.py:90
 
-.PHONY: install test unit_test perf_test coverage lint doc clean
+.PHONY: install run test unit_test perf_test coverage lint doc clean
 
 install:
 	python3 -m venv $(VENV)
 	$(PYTHON) -m pip install -r requirements.txt -r dev_requirements.txt
+
+# Démarre le serveur. L'URL du PointSetManager vient de POINT_SET_MANAGER_URL,
+# par exemple : make run POINT_SET_MANAGER_URL=http://localhost:5000
+run:
+	POINT_SET_MANAGER_URL="$(POINT_SET_MANAGER_URL)" $(PYTHON) -m triangulator
 
 test:
 	$(PYTHON) -m pytest
