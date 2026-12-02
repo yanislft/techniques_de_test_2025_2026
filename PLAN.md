@@ -280,7 +280,9 @@ donc au-delà d'un seuil de validité, selon deux garde-fous complémentaires :
 Les valeurs chiffrées ne sont volontairement pas figées dans ce plan : elles
 dépendent de l'algorithme finalement implémenté et seront calibrées après
 mesure. Elles seront regroupées en constantes nommées, au même endroit, pour
-qu'un recalibrage ne touche qu'une ligne.
+qu'un recalibrage ne touche qu'une ligne. *(Calibrées à l'implémentation :
+marge ×4, croissance ≤ 3, références de 3,6 ms à 0,45 s, médianes de
+mesures répétées sur la machine de développement.)*
 
 ## 6. Stratégie de couverture
 

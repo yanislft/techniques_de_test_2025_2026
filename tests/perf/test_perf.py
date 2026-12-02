@@ -39,17 +39,28 @@ from triangulator.triangulation import triangulate
 
 pytestmark = pytest.mark.perf
 
-# --- Seuils (à calibrer après implémentation) --------------------------------
+# --- Seuils -----------------------------------------------------------------
 
 MARGIN = 4.0
 """Marge du budget absolu : tolère des machines ou exécutions 4x plus lentes."""
 
 REFERENCE_S: dict[str, float] = {
-    # Durées de référence en secondes, mesurées sur l'implémentation finale.
+    # Durées de référence en secondes, mesurées sur l'implémentation finale :
+    # médiane de 8 mesures (chacune le minimum de REPEAT exécutions), sur
+    # Apple M2 et Python 3.14. Écart entre mesures extrêmes : 10 % au plus.
     # Clé : "<opération>/n=<taille>", telle qu'affichée par le test en échec.
-    # Exemple : "triangulate/random/n=1000": 0.0012,
+    "triangulate/random/n=4000": 0.0036,
+    "encode_point_set/n=1000000": 0.078,
+    "decode_point_set/n=1000000": 0.12,
+    "encode_triangles/n=1000000": 0.36,
+    "decode_triangles/n=1000000": 0.45,
 }
-"""Durées de référence du budget absolu, par opération et par taille."""
+"""Durées de référence du budget absolu, par opération et par taille.
+
+Elles dépendent de la machine : sur une machine plus de `MARGIN` fois plus
+lente, les budgets échouent et doivent être recalibrés (les contrôles de
+croissance, eux, restent valables).
+"""
 
 GROWTH_MAX = {
     "triangulate": 3.0,

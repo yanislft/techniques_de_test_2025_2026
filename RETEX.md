@@ -214,19 +214,46 @@
   Six mutants du lancement (adresse, variable ignorée ou prioritaire, URL
   absente tolérée, `timeout` ou port ignorés) sont détectés.
 
+### Calibrage des perfs (séance 6, étape 5)
+
+- **Mesurer plusieurs fois avant de figer.** Chaque référence est la
+  médiane de 8 mesures (chacune déjà le minimum de 5 exécutions), arrondie
+  à deux chiffres. L'écart entre mesures extrêmes ne dépasse pas 10 %, puis
+  la suite de perf est passée trois fois de suite sans échec.
+- **La crainte des références sous la milliseconde ne s'est pas
+  vérifiée** : la plus petite est de 3,6 ms (triangulation de 4 000
+  points). Les tailles choisies avant l'implémentation étaient assez
+  grandes.
+- **Croissance mesurée** : t(2N)/t(N) entre 1,99 et 2,13 pour toutes les
+  opérations, loin de la limite de 3.
+- **Ce que la marge ×4 laisse passer.** Deux régressions réalistes ont été
+  essayées. Une recherche de doublons dans une liste (O(N²)) est détectée
+  par les deux garde-fous (111 ms pour un budget de 14 ms, croissance
+  ×3,9). Un encodage point par point, 2,4 fois plus lent, **passe** : le
+  budget absolu ne voit que les régressions de plus de ×4. C'est le prix de
+  la portabilité entre machines ; une marge de ×2 l'aurait détecté, mais
+  échouerait sur une machine deux fois plus lente que celle de calibrage.
+  **Décision : marge ×4 conservée**, la suite devant passer sur la machine
+  de correction ; les régressions de complexité restent couvertes par le
+  contrôle de croissance, indépendant de la machine.
+- **Références liées à une machine** (Apple M2, Python 3.14), notées à
+  côté des valeurs : sur une autre machine, seuls les contrôles de
+  croissance restent pleinement significatifs.
+
 ### Limites constatées (à surveiller)
 
-- La couverture actuelle de 100 % est triviale : chaque fonction se réduit à
-  `raise NotImplementedError`. Les seuils ne seront significatifs qu'avec
-  l'implémentation.
+- ~~La couverture de 100 % est triviale tant que chaque fonction se réduit
+  à `raise NotImplementedError`.~~ Résolu : avec l'implémentation, la
+  couverture reste à 100 % des branches et les seuils par module sont
+  significatifs.
 - Le test « compteur énorme » du codec vérifie qu'une erreur est levée, mais
   ne peut pas prouver qu'aucune allocation géante n'a été tentée.
 - Des points flottants aléatoires ne sont presque jamais alignés : seuls les
   tests sur entiers, sur grille et sur points alignés détectent les bugs
   liés aux alignements.
-- Certaines références de perf sont inférieures à la milliseconde : à cette
-  échelle, le bruit de mesure peut dépasser la marge et rendre les tests
-  instables une fois calibrés.
+- Le budget absolu ne détecte que les régressions de plus de `MARGIN`
+  (×4) : un ralentissement d'un facteur constant plus faible passe
+  inaperçu (cf. étape 5).
 - Les tests de perf mesurent l'algorithme et le codec dans le processus de
   pytest, sans le coût HTTP.
 - Le faux client des tests de l'API respecte le même contrat que le vrai,

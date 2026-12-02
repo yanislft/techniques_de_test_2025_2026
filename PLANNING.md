@@ -176,7 +176,7 @@ l'algorithme verts.**
 - [x] Étape 4 — route Flask et gestion des erreurs.
 - [x] Ajout hors planning — lancement du serveur (`python -m triangulator`,
       `make run`), oublié par le plan initial.
-- [ ] Étape 5 — calibrage des tests de performance.
+- [x] Étape 5 — calibrage des tests de performance.
 - [ ] Étape 6 — lint, couverture, documentation.
 - [ ] Étape 7 — RETEX final : ce qui a bien/mal fonctionné, ce qui serait
       fait différemment, pertinence de `PLAN.md` a posteriori, écarts entre
