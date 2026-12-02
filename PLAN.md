@@ -154,6 +154,7 @@ produits vectoriels grandissant comme ce carré.
 | Moins de 3 points (0 et 2 points testés) | Erreur « triangulation impossible » |
 | ≥ 3 points tous colinéaires | Erreur « triangulation impossible » |
 | Points dupliqués se réduisant à moins de 3 points distincts, ou à des points distincts tous alignés | Erreur « triangulation impossible » |
+| Frontière : points alignés et un point à 10⁻⁶ de leur droite | Triangulés (2 triangles), pas d'erreur |
 | Exactement 3 points non alignés | 1 triangle, les 3 points |
 | Points dupliqués (mêmes coordonnées) | Respect des invariants généraux, notamment "aucun triangle dégénéré" |
 | Point strictement à l'intérieur du triangle formé par 3 autres | Respect des invariants généraux (le point interne doit être utilisé) |

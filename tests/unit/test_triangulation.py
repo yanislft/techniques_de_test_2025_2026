@@ -44,6 +44,20 @@ def test_impossible_triangulation_raises(points):
         triangulate(points)
 
 
+def test_nearly_collinear_points_are_triangulated():
+    """Frontière : un point très légèrement hors de la ligne suffit.
+
+    Les points ne sont pas tous alignés : la triangulation est possible et
+    ne doit pas lever d'erreur, même si les triangles obtenus sont très
+    plats. Sans ce test, une détection d'alignement avec tolérance (qui
+    refuse ces points à tort) passerait tous les autres tests.
+    """
+    points = [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (1.0, 1e-6)]
+    triangles = triangulate(points)
+    assert len(triangles) == 2
+    assert_valid_triangulation(points, triangles)
+
+
 # --- Petits cas ----------------------------------------------------------
 
 

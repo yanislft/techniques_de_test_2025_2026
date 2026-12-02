@@ -1,10 +1,163 @@
 # Retour d'expérience
 
-> Version finale à rédiger en fin de projet. En attendant, la section
-> ci-dessous recense au fil de l'eau les écarts entre le plan et la réalité,
-> les décisions prises et les limites constatées.
+Ce document fait le bilan du projet `Triangulator` : un micro-service Flask
+qui récupère un `PointSet` auprès du `PointSetManager`, le triangule et
+renvoie une structure `Triangles` binaire, développé en *test first*.
 
-## Notes en cours
+Les sections 1 à 6 sont la synthèse finale. L'annexe reprend le journal tenu
+au fil des séances, d'où viennent les faits cités ici.
+
+## 1. Bilan en chiffres
+
+| Élément | État final |
+|---|---|
+| Tests | 89 : 80 hors perf, 9 de perf |
+| Répartition | codec 27, triangulation 16, oracle géométrique 8, API 14, client HTTP 8, lancement 7, perf 9 |
+| Couverture | 100 % des branches sur chaque module, seuils par module vérifiés par `make coverage` |
+| `make lint` | Aucune erreur |
+| `make doc` | Générée sans avertissement, page de lancement comprise |
+| Dépendances de production | Bibliothèque standard et `flask` uniquement |
+| Triangulation | Balayage en O(N log N) : 3,6 ms pour 4 000 points, t(2N)/t(N) ≈ 2,1 |
+| Codec | 0,08 s à 0,45 s par opération pour un million de points |
+
+Toutes les cibles demandées (`test`, `unit_test`, `perf_test`, `coverage`,
+`lint`, `doc`) fonctionnent, ainsi que `make run` pour lancer le serveur.
+
+## 2. Ce qui a bien fonctionné
+
+- **Les tests ont servi de spécification.** Les quatre modules (codec,
+  triangulation, client, API) sont passés au vert dès la première
+  implémentation, sans qu'aucun test doive être corrigé. Le seul
+  ajustement a été de retirer un contournement devenu inutile
+  (`raising=False`, propre au squelette). Les octets de référence du codec,
+  écrits en dur, et la table des erreurs de l'API (statut et `code` JSON)
+  ont laissé très peu de place à l'interprétation.
+- **Un oracle par invariants, lui-même testé.** Plusieurs triangulations
+  valides existent pour un même ensemble de points : comparer à un
+  résultat attendu aurait figé un algorithme. L'oracle vérifie des
+  propriétés (couverture de l'enveloppe, absence de chevauchement, de
+  triangle plat et de jonction en T, nombre de triangles). Il est
+  lui-même testé contre des triangulations fausses construites pour
+  n'avoir qu'un seul défaut, ce qui a révélé un cas de test erroné dès son
+  écriture.
+- **Tester les tests par mutation.** À chaque étape, des versions
+  volontairement buggées du code ont été soumises à la suite. Cela a
+  révélé un test qui ne pouvait pas échouer (un `//` masqué par
+  `http.server`) et, à la dernière étape, une détection d'alignement avec
+  tolérance qu'aucun test ne voyait, désormais couverte. Sur
+  l'implémentation finale, 7 mutants du client, 11 de l'API et 6 du
+  lancement sont tous détectés.
+- **Des seuils écrits avant le code ont orienté la conception.** La limite
+  de croissance des tests de perf (t(2N)/t(N) ≤ 3) a écarté la
+  triangulation incrémentale naïve en O(N²) prévue au départ, au profit
+  d'un balayage en O(N log N), avant la première ligne de code.
+- **Vérifier plus que le statut HTTP.** Sans implémentation, Flask renvoie
+  de lui-même un `500` en HTML. Vérifier aussi le JSON `Error` et son
+  `code` a empêché des tests de passer au vert sur le squelette.
+- **Deux niveaux de simulation du `PointSetManager`.** Un faux client
+  injecté règle chaque scénario de l'API en une ligne. Un vrai serveur HTTP
+  local rend réels les échecs réseau du client (délai dépassé, connexion
+  refusée), qu'un objet Python ne pourrait pas prouver.
+- **La qualité au fil de l'eau.** Les docstrings écrites dès les
+  squelettes (règle `D` de `ruff`) n'ont demandé aucun rattrapage à la fin.
+
+## 3. Ce qui a moins bien fonctionné
+
+- **Le plan initial était incomplet.** Il a fallu y ajouter, dans
+  l'ordre : les tests du codec (absents du premier jet), deux invariants
+  sans lesquels un point ignoré passait inaperçu, de vrais seuils de
+  performance (le plan se contentait d'afficher des durées), puis, à
+  l'implémentation, le lancement du serveur. Le plan pensait aux
+  comportements du composant, pas à sa mise en service.
+- **Des seuils qui dépendent d'une liste à tenir à jour.** Les minimums de
+  couverture sont fixés fichier par fichier : `__main__.py`, ajouté après
+  le plan, n'était contrôlé par rien jusqu'à l'étape 6.
+- **Une marge de perf qui ne voit pas tout.** Le budget absolu tolère un
+  ralentissement jusqu'à ×4 pour rester valable sur d'autres machines : un
+  encodage 2,4 fois plus lent passe inaperçu. Seules les dérives de
+  complexité sont détectées de façon fiable.
+
+## 4. Ce que je ferais autrement
+
+- **Outiller la mutation dès le départ.** Elle a été faite à la main, à
+  chaque étape, avec des scripts jetables. Un petit script conservé dans
+  le dépôt, avec la liste des mutants, aurait rendu l'exercice rejouable
+  à chaque modification des tests.
+- **Inclure la mise en service dans le plan** : lancement, configuration,
+  et un essai réel du serveur.
+- **Ajouter un seuil de couverture global**, en plus des seuils par
+  module, pour qu'un nouveau fichier ne puisse pas échapper au contrôle.
+- **Envisager des prédicats géométriques exacts** (arithmétique
+  rationnelle) si le service devait traiter des coordonnées flottantes
+  presque alignées : c'est la principale limite de justesse restante (§6).
+
+## 5. Le plan initial, a posteriori
+
+Ce qui a tenu jusqu'au bout :
+
+- l'architecture en quatre modules (codec, algorithme pur, client HTTP,
+  API), qui a permis de tester chaque niveau isolément ;
+- la vérification par invariants plutôt que par résultat attendu ;
+- les décisions sur les cas limites : little-endian, décodage strict,
+  triangulation impossible traduite en `400` ;
+- la table des erreurs de l'API et ses six `code` ;
+- les deux garde-fous de performance (budget absolu et croissance) et les
+  seuils de couverture par module, ajoutés lors de la révision du plan.
+
+Ce qui a changé :
+
+| Prévu | Réalité | Pourquoi |
+|---|---|---|
+| Pas de tests du codec | Section complète, octets en dur | Le format laisse des choix ouverts, et le sujet cite son coût |
+| Quatre invariants | Six, plus le nombre de triangles | Un point ignoré passait les quatre premiers |
+| Triangulation impossible : `200` et 0 triangle | `400` `NOT_TRIANGULABLE` | Échec visible au statut, trois issues distinctes |
+| Perf : afficher des durées | Budget ×4 et croissance ≤ 3, calibrés | Une mesure sans seuil ne détecte rien |
+| « Triangulation simple » | Balayage en O(N log N) | Imposé par le contrôle de croissance |
+| Aucun lancement prévu | `python -m triangulator`, `make run`, 7 tests | Exigé par le sujet, oublié par le plan |
+
+Le plan a donc bien joué son rôle sur ce qu'il couvrait : aucune
+implémentation n'a contredit un test écrit d'après lui. Ses manques
+étaient des oublis, pas des erreurs.
+
+## 6. Limites connues
+
+- **Prédicats en flottants.** Le signe du produit vectoriel est calculé en
+  flottants : pour des points flottants presque alignés, l'arrondi peut
+  donner le mauvais signe et produire une triangulation invalide. Les
+  tests utilisent des coordonnées entières ou modérées, calculées
+  exactement.
+- **Seuil du test de frontière.** Il place un point à 10⁻⁶ d'une droite de
+  points alignés : une tolérance d'alignement plus petite (10⁻⁸ par
+  exemple) ne serait pas détectée.
+- **Points aléatoires rarement alignés.** Seuls les tests sur entiers, sur
+  grille et sur points alignés détectent les bugs liés aux alignements.
+- **Marge de perf ×4** : un ralentissement d'un facteur constant plus
+  faible passe inaperçu. Les références sont celles d'un Apple M2 sous
+  Python 3.14 ; sur une autre machine, seuls les contrôles de croissance
+  restent pleinement significatifs.
+- **Perf mesurée hors HTTP** : algorithme et codec, dans le processus de
+  pytest.
+- **Le faux client** respecte le même contrat que le vrai, mais rien ne le
+  garantit mécaniquement. Les deux tests de bout en bout limitent ce
+  risque sans l'éliminer.
+- **Délai dépassé** : testé sur l'attente de la réponse, pas sur une
+  réponse qui arriverait trop lentement en cours de lecture.
+- **Compteur énorme** : le test vérifie qu'une erreur est levée, pas
+  qu'aucune allocation géante n'est tentée (le code n'en fait aucune par
+  construction).
+- **Mutant équivalent connu** : garder la dernière occurrence d'un point
+  dupliqué au lieu de la première donne aussi une triangulation valide.
+  Il n'est pas testé, pour ne pas figer un choix arbitraire.
+- **Serveur de développement de Flask** : le seul disponible avec les
+  dépendances autorisées. Il n'est pas prévu pour la production.
+
+---
+
+## Annexe — Journal de bord
+
+Notes prises au fil des séances, conservées telles quelles. Une précision
+ajoutée après coup est signalée entre crochets ; la note « À l'usage » et
+la section « Bilan » ont été écrites à la dernière étape.
 
 ### Plan initial (séance 1)
 
@@ -71,7 +224,8 @@
   pour régler chaque scénario, mais ne prouve rien sur la traduction des
   vraies pannes réseau. Le client est donc testé contre un vrai serveur HTTP
   local (connexion refusée et délai dépassé réels), et trois tests de bout
-  en bout vérifient l'assemblage API + client + serveur.
+  en bout vérifient l'assemblage API + client + serveur. [Il en reste deux
+  dans la version finale.]
 - **Un `500` gratuit.** Sans implémentation, Flask renvoie de lui-même un
   `500` en HTML : un test vérifiant seulement le statut serait passé au vert
   sur le squelette. Les erreurs sont donc vérifiées sur le statut, le JSON
@@ -213,6 +367,11 @@
   4 triangles), `400`, `404`, puis `503` avec un `PointSetManager` absent.
   Six mutants du lancement (adresse, variable ignorée ou prioritaire, URL
   absente tolérée, `timeout` ou port ignorés) sont détectés.
+- **À l'usage** : lancé avec le `python3` du système, le serveur échoue
+  faute de `flask`, installé seulement dans l'environnement virtuel. La
+  documentation de lancement le précise désormais. Ouvrir la racine `/`
+  dans un navigateur donne un `404` : seule la route de la spécification
+  existe.
 
 ### Calibrage des perfs (séance 6, étape 5)
 
@@ -264,31 +423,11 @@
   une convention, qui en désactive d'autres ; le sujet interdit d'en
   retirer, ils restent donc affichés.
 
-### Limites constatées (à surveiller)
+### Bilan (séance 6, étape 7)
 
-- ~~La couverture de 100 % est triviale tant que chaque fonction se réduit
-  à `raise NotImplementedError`.~~ Résolu : avec l'implémentation, la
-  couverture reste à 100 % des branches et les seuils par module sont
-  significatifs.
-- Le test « compteur énorme » du codec vérifie qu'une erreur est levée, mais
-  ne peut pas prouver qu'aucune allocation géante n'a été tentée.
-- Des points flottants aléatoires ne sont presque jamais alignés : seuls les
-  tests sur entiers, sur grille et sur points alignés détectent les bugs
-  liés aux alignements.
-- Le budget absolu ne détecte que les régressions de plus de `MARGIN`
-  (×4) : un ralentissement d'un facteur constant plus faible passe
-  inaperçu (cf. étape 5).
-- Les tests de perf mesurent l'algorithme et le codec dans le processus de
-  pytest, sans le coût HTTP.
-- Le faux client des tests de l'API respecte le même contrat que le vrai,
-  mais rien ne le garantit mécaniquement : si le client évolue, le faux
-  doit suivre. Les tests de bout en bout limitent ce risque sans
-  l'éliminer.
-- Le délai dépassé n'est testé que sur l'attente de la réponse, pas sur une
-  réponse qui arriverait trop lentement en cours de lecture.
-- Le test d'orientation de la triangulation (produit vectoriel en
-  flottants) n'est pas exact : pour des points flottants presque alignés,
-  l'arrondi peut donner le mauvais signe et produire un triangle invalide.
-  Les entrées entières ou modérées des tests sont calculées exactement ;
-  des prédicats exacts (arithmétique rationnelle) régleraient le problème au
-  prix de la performance.
+- **Un trou trouvé en rédigeant.** Une détection d'alignement avec
+  tolérance (`abs(cross) > 1e-2` au lieu de `cross != 0`) a survécu à
+  toute la suite : elle aurait refusé avec un `400` des points pourtant
+  triangulables. Un test de frontière, qui place un point à 10⁻⁶ d'une
+  droite de points alignés, la détecte désormais, ainsi qu'une tolérance
+  de 10⁻⁵.
