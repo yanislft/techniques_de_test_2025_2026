@@ -177,7 +177,7 @@ l'algorithme verts.**
 - [x] Ajout hors planning — lancement du serveur (`python -m triangulator`,
       `make run`), oublié par le plan initial.
 - [x] Étape 5 — calibrage des tests de performance.
-- [ ] Étape 6 — lint, couverture, documentation.
+- [x] Étape 6 — lint, couverture, documentation.
 - [ ] Étape 7 — RETEX final : ce qui a bien/mal fonctionné, ce qui serait
       fait différemment, pertinence de `PLAN.md` a posteriori, écarts entre
       tests prévus et tests utiles (dont le passage de 142 à 81 tests lors

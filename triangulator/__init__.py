@@ -23,3 +23,7 @@ L'URL peut aussi venir de la variable `POINT_SET_MANAGER_URL`. Options :
 `--host` (défaut `127.0.0.1`), `--port` (défaut `8000`), `--timeout`
 (délai d'attente du `PointSetManager`, défaut 5 s).
 """
+
+__pdoc__ = {"__main__": True}
+"""Inclut `triangulator.__main__` dans la documentation, que pdoc omet par
+défaut (nom commençant par `_`)."""

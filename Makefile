@@ -5,6 +5,7 @@ PYTHON ?= $(VENV)/bin/python
 COVERAGE_MIN = \
 	triangulator/triangulation.py:100 \
 	triangulator/codec.py:100 \
+	triangulator/__main__.py:100 \
 	triangulator/app.py:90 \
 	triangulator/point_set_client.py:90
 

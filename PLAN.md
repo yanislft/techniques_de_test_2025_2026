@@ -293,10 +293,12 @@ La couverture est mesurée avec les branches activées et fait échouer
 |---|---|
 | Algorithme de triangulation | 100 % |
 | Codec binaire | 100 % |
+| Lancement du serveur (`__main__.py`, ajouté à l'implémentation) | 100 % |
 | API HTTP (`app.py`, `point_set_client.py`) | 90 % |
 
 Ces seuils sont plus stricts pour l'algorithme et le codec : leur logique est
-pure, déterministe et entièrement testable sans service externe. L'API fait
+pure, déterministe et entièrement testable sans service externe. C'est aussi
+le cas du lancement, une fois `Flask.run` remplacé dans les tests. L'API fait
 intervenir des chemins difficiles à provoquer (pannes réseau réelles, erreurs
 internes imprévues), d'où un seuil plus bas.
 

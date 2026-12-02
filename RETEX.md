@@ -240,6 +240,30 @@
   côté des valeurs : sur une autre machine, seuls les contrôles de
   croissance restent pleinement significatifs.
 
+### Qualité et documentation (séance 6, étape 6)
+
+- **Tout passait déjà**, depuis un dépôt nettoyé (`make clean`) :
+  `make lint` sans erreur, `make coverage` à 100 % des branches sur chaque
+  module, `make doc` générée. Avoir écrit les docstrings dès les
+  squelettes (règle `D` de `ruff`) a évité tout rattrapage ici.
+- **Un module oublié par les seuils.** `__main__.py`, ajouté après le plan,
+  n'avait pas de minimum dans `COVERAGE_MIN` : rien n'aurait signalé une
+  baisse. Ajouté à 100 %, puisqu'il est testable sans réseau. La liste
+  par fichier a ce défaut : un nouveau module n'est contrôlé que si on
+  pense à l'y ajouter.
+- **Une page de doc manquante.** pdoc omet les modules dont le nom commence
+  par `_` : la page de lancement n'était pas générée, et le lien vers
+  elle produisait un avertissement. `__pdoc__` l'inclut désormais, sans
+  avertissement.
+- **Dépendances vérifiées** : une analyse des imports du package ne trouve
+  que la bibliothèque standard et `flask`, seule dépendance autorisée.
+- **Avertissements de `ruff` conservés.** La configuration fournie
+  sélectionne toutes les règles `D`, dont deux paires incompatibles
+  (D203/D211, D212/D213) : `ruff` en écarte une de chaque paire et le
+  signale. Les faire taire demanderait d'ignorer des règles ou de choisir
+  une convention, qui en désactive d'autres ; le sujet interdit d'en
+  retirer, ils restent donc affichés.
+
 ### Limites constatées (à surveiller)
 
 - ~~La couverture de 100 % est triviale tant que chaque fonction se réduit
