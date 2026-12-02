@@ -145,6 +145,27 @@
   configurations en colonnes, sans ajouter ces cas à la suite (ils ne
   détecteraient aucun bug que les tests existants ne détectent déjà).
 
+### Implémentation du client HTTP (séance 6, étape 3)
+
+- **Tests verts du premier coup**, 100 % de couverture des branches par les
+  seuls tests du client, sans ajuster aucun test.
+- **La hiérarchie des exceptions de `urllib` a dicté la structure.**
+  `HTTPError` (réponse reçue avec un code d'erreur) est une `URLError`,
+  elle-même une `OSError`, comme `TimeoutError`. Deux `except` suffisent :
+  `HTTPError` d'abord pour lire le code, puis `OSError` pour tout échec
+  réseau. Le délai dépassé pendant l'attente de la réponse n'est pas
+  enveloppé dans une `URLError` par `urllib` : un `except URLError` seul
+  l'aurait laissé passer, et le test du délai l'aurait détecté.
+- **Un `2xx` autre que `200` n'est pas distingué.** Le contrat écrit avant
+  l'implémentation disait « tout autre code → `PointSetClientError` »,
+  mais aucun test ne fournit un `204`, et l'API traduit `CodecError` et
+  `PointSetClientError` par la même réponse (`500`
+  `INVALID_POINT_SET_DATA`). Plutôt qu'une branche que rien ne vérifie, la
+  docstring a été corrigée : un `2xx` passe par le décodage strict.
+- **Mutants.** Sept versions buggées (sans `rstrip`, mauvais code pour
+  « introuvable », borne des `5xx` décalée, `timeout` ignoré, `5xx` et
+  `418` inversés, corps non décodé) sont toutes détectées.
+
 ### Limites constatées (à surveiller)
 
 - La couverture actuelle de 100 % est triviale : chaque fonction se réduit à

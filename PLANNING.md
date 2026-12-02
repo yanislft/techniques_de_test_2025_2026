@@ -172,7 +172,7 @@ l'algorithme verts.**
 | 6 | Qualité : `make lint`, couverture réelle (seuils par module), `make doc` | ~20 min | `make coverage` |
 | 7 | `RETEX.md` final, rédigé à partir des notes en cours | ~1 h | |
 
-- [ ] Étape 3 — client HTTP du `PointSetManager`.
+- [x] Étape 3 — client HTTP du `PointSetManager`.
 - [ ] Étape 4 — route Flask et gestion des erreurs.
 - [ ] Étape 5 — calibrage des tests de performance.
 - [ ] Étape 6 — lint, couverture, documentation.

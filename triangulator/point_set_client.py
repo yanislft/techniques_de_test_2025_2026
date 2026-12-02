@@ -6,16 +6,24 @@ seule dépendance tierce autorisée.
 Le client traduit les réponses du `PointSetManager` en exceptions, que
 l'API traduit à son tour en codes HTTP :
 
-- `200` : le corps est décodé comme un `PointSet` ; des données invalides
-  lèvent une `triangulator.codec.CodecError` ;
+- succès (`200`, et plus largement `2xx`) : le corps est décodé comme un
+  `PointSet` ; des données invalides lèvent une
+  `triangulator.codec.CodecError` ;
 - `404` : `PointSetNotFoundError` ;
 - erreur `5xx`, connexion impossible ou délai dépassé :
   `PointSetManagerUnavailableError` ;
-- tout autre code : `PointSetClientError` (réponse inattendue).
+- tout autre code d'erreur : `PointSetClientError` (réponse inattendue).
+
+Un `2xx` autre que `200` n'est pas distingué : son corps passe par le même
+décodage strict, et l'API traduit `CodecError` et `PointSetClientError` par
+la même réponse (`500` `INVALID_POINT_SET_DATA`).
 """
 
 from typing import Protocol
+from urllib.error import HTTPError
+from urllib.request import urlopen
 
+from triangulator.codec import decode_point_set
 from triangulator.models import Point
 
 
@@ -71,9 +79,32 @@ class PointSetClient:
             PointSetNotFoundError: Si le `PointSetManager` répond `404`.
             PointSetManagerUnavailableError: S'il répond une erreur `5xx`,
                 ou si la connexion échoue ou dépasse `timeout`.
-            PointSetClientError: Pour tout autre code de réponse.
-            triangulator.codec.CodecError: Si le corps d'une réponse `200`
-                n'est pas un `PointSet` valide.
+            PointSetClientError: Pour tout autre code d'erreur.
+            triangulator.codec.CodecError: Si le corps d'une réponse de
+                succès n'est pas un `PointSet` valide.
 
         """
-        raise NotImplementedError
+        url = f"{self.base_url.rstrip('/')}/pointset/{point_set_id}"
+        try:
+            with urlopen(url, timeout=self.timeout) as response:
+                body = response.read()
+        except HTTPError as error:
+            # Réponse reçue, mais avec un code d'erreur (4xx, 5xx).
+            error.close()
+            if error.code == 404:
+                raise PointSetNotFoundError(point_set_id) from error
+            if 500 <= error.code < 600:
+                raise PointSetManagerUnavailableError(
+                    f"le PointSetManager a répondu {error.code}"
+                ) from error
+            raise PointSetClientError(
+                f"réponse inattendue du PointSetManager : {error.code}"
+            ) from error
+        except OSError as error:
+            # Pas de réponse exploitable : connexion refusée, délai dépassé
+            # (pendant l'envoi, l'attente ou la lecture), connexion coupée.
+            # `URLError` et `TimeoutError` sont des `OSError`.
+            raise PointSetManagerUnavailableError(
+                f"PointSetManager injoignable : {error}"
+            ) from error
+        return decode_point_set(body)
